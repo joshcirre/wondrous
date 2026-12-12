@@ -49,6 +49,10 @@ final class Chronicle
 
     public static function possessive(string $name): string
     {
+        if ($name === 'You') {
+            return 'Your';
+        }
+
         return $name.(str_ends_with(mb_strtolower($name), 's') ? "'" : "'s");
     }
 

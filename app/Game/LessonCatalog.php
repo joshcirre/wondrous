@@ -32,6 +32,7 @@ final class LessonCatalog
 
     public const CONSEQUENCE = [
         'without_healing' => 'leaving them without healing',
+        'without_healing_viewer' => 'leaving you without healing',
     ];
 
     public const END_LESSON_RULES = [
@@ -50,7 +51,7 @@ final class LessonCatalog
 
     public static function isHealer(string $characterId): bool
     {
-        return (CharacterCatalog::get($characterId)['role'] ?? null) === 'Healer';
+        return in_array($characterId, ['cleric', 'druid', 'herald'], true);
     }
 
     /**
@@ -78,8 +79,8 @@ final class LessonCatalog
         ];
         if ($step === 1 && $variant === 'miss') {
             return [
-                'title' => 'A miss still spends the action',
-                'body' => 'Misses happen, 5% here, and your action is still spent.',
+                'title' => 'A second chance',
+                'body' => 'After a miss, the same champion can use a ready special. It always lands.',
             ];
         }
 

@@ -1,5 +1,28 @@
 # Browser verification
 
+## Illustrated court
+
+Build the app with `npm run build` and stop any Vite dev server. Install the test browsers with `npx playwright install chromium webkit firefox`. Run `npm run test:browser`. The Playwright configuration starts local Laravel servers on 18121 and 18122, each with an isolated SQLite database, cache, cookies, queue settings and demo accounts. Set `WONDROUS_PHP` if the default executable needs an override.
+
+One server uses the local combat roller's hit sequence and one forces misses. It only works in the local environment. Remove any personal development roll override before testing. The suite creates no matches on the development server.
+
+- Chromium, WebKit and Firefox exercise the first four turns, true misses, paid follow-ups, undo, an early pass, keyboard selection, inspection, settings persistence and the help panel.
+- The layout check covers 19 sizes from 320 × 568 to 1440 × 900, including landscape phones. It checks the board, action visibility, text overlap, overflow and tile size. Seven compact sizes are checked again when the first miss reveals a special.
+- Each browser runs axe checks for the opening and its overlays, a virtual-clock check of a forced solo pass, and an interrupted network request. Only the forced-pass timing check simulates a late-game position.
+- The Chromium multiplayer test uses independent desktop and touch browser sessions. It follows an invitation through registration, alternates twelve picks, places hidden teams, locks them, exchanges turns, resigns and steps through a private replay. Saved practice checks resume, the progression into formation and draft, and the detailed timeline with WebGL disabled.
+
+The default test servers log broadcast notifications so that the polling fallback is exercised. To verify sockets too, build with the local Reverb settings and start the matching Reverb instance. Then run the following command.
+
+```sh
+WONDROUS_TEST_BROADCAST=reverb WONDROUS_CAPTURE=1 npx playwright test --project=chromium tests/browser/multiplayer.spec.ts
+```
+
+Optional captures go to `output/playwright/`, which Git ignores. Browser emulation covers touch events and viewport sizes. It cannot validate physical tap comfort, phone thermals or a new player's understanding.
+
+## Earlier interface
+
+The September notes below describe the previous live 3D tabletop and earlier tests. Use the current suite above for the illustrated court.
+
 Verified locally on September 6, 2026 (Phoenix), using two isolated Chromium sessions at 1440 × 1000 and a 390 × 844 narrow viewport. Local server: http://127.0.0.1:8005. Screenshots are local QA artifacts under `output/playwright/` and are ignored by Git.
 
 ## Completed journey

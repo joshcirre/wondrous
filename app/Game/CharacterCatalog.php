@@ -6,6 +6,12 @@ final class CharacterCatalog
 {
     public static function all(): array
     {
+        // Legal-move previews and the computer's search share this immutable catalog.
+        static $catalog = null;
+        if ($catalog !== null) {
+            return $catalog;
+        }
+
         $rows = [
             ['warden', 'Iron Warden', 'The living bulwark', 'Tank', true, '#7396a2', 130, 45, 23, 9, 2, 1, 95, 40, 'Bastion', 'Grant an ally ward: +12 armor for two of their turns.', 15, 2, 2, 'ally', 'Nearby enemies must overcome exceptional frontal block.'],
             ['ranger', 'Ashen Ranger', 'Keeper of the long road', 'Marksman', true, '#90b872', 82, 45, 26, 2, 3, 4, 90, 12, 'Piercing Shot', 'Deal 34 damage ignoring armor.', 18, 2, 5, 'enemy', 'Long attack range rewards protected firing lanes.'],
@@ -26,7 +32,7 @@ final class CharacterCatalog
             $out[$id] = compact('id', 'name', 'title', 'role', 'standard', 'color', 'hp', 'mana', 'attack', 'armor', 'move', 'range', 'accuracy', 'block', 'passive') + ['description' => $title.'. '.$passive, 'skill' => ['name' => $skill, 'description' => $desc, 'cost' => $cost, 'cooldown' => $cooldown, 'range' => $skillRange, 'target' => $target]];
         }
 
-        return $out;
+        return $catalog = $out;
     }
 
     public static function get(string $id): array

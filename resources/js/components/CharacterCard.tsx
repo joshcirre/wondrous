@@ -14,7 +14,7 @@ export function Portrait({
     return (
         <img
             className={className}
-            src={`/images/characters/${id}.png`}
+            src={`/images/court/heroes/${id}.webp`}
             alt=""
             loading="lazy"
         />

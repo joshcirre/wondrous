@@ -1,6 +1,6 @@
 import { Head, usePage } from "@inertiajs/react";
 import { TrophyIcon } from "@heroicons/react/16/solid";
-import Shell, { Eyebrow } from "../components/Shell";
+import Shell from "../components/Shell";
 import { Portrait } from "../components/CharacterCard";
 import type { Shared, User } from "../types";
 export default function Rankings() {
@@ -10,11 +10,9 @@ export default function Rankings() {
             <Head title="Rankings" />
             <div className="page-heading">
                 <div>
-                    <Eyebrow>The hall of banners</Eyebrow>
-                    <h1>Names the arena remembers.</h1>
+                    <h1>Rankings</h1>
                     <p className="muted">
-                        Standing is earned through decisions. Rating never
-                        changes a champion's strength.
+                        Ranked matches determine your rating.
                     </p>
                 </div>
                 <TrophyIcon className="page-symbol" />

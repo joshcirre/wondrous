@@ -18,12 +18,12 @@ export default function Dialog({
         const before = document.activeElement as HTMLElement | null;
         const overflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
-        const main = document.querySelector("main");
+        const main = document.getElementById("app") ?? document.querySelector("main");
         main?.setAttribute("inert", "");
         const focusables = () =>
             Array.from(
                 panel.current?.querySelectorAll<HTMLElement>(
-                    'button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),[tabindex="0"]',
+                    'button:not(:disabled),a[href],input:not(:disabled),select:not(:disabled),summary,[tabindex="0"]',
                 ) || [],
             );
         focusables()[0]?.focus();

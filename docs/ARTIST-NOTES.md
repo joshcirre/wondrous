@@ -1,5 +1,7 @@
 # Wondrous miniature court
 
+This describes the optional detailed 3D replay. For the live game and default replay, see [the illustrated court](court-art.md).
+
 The battlefield and all twelve miniatures are original procedural 3D assets built from actual Three.js geometry. They require no external models, textures, environment maps, font servers, or model licenses. Rendering uses React Three Fiber and Drei with a responsive orthographic camera, orbit controls, sunlight, shadows and a forest-green atmosphere.
 
 The court has alternating sandstone and moss-green squares, a raised stone foundation, pale border rails and a gold diamond frieze. Low-poly firs, scattered stones and four animated fire braziers establish the medieval woodland setting. Every character uses a team-trimmed circular miniature base, physical legs, torso, head, cape and equipment. Health bars face the camera; a small gold pip means recovery.

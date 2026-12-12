@@ -17,6 +17,22 @@ final class ComputerOpponent
         $this->simulation = new GameEngine(fn (int $min, int $max) => $max === 100 ? 50 : $min);
     }
 
+    /** Resolve a whole response. Saved matches record each step, guest matches return its events. */
+    public function respond(GameEngine $engine, array $state): \Generator
+    {
+        // At most six placements and ready, or move, attack, follow-up and pass.
+        for ($step = 0; $step < 10; $step++) {
+            $command = $this->choose($state);
+            if (! $command) {
+                return;
+            }
+            $state = LessonCatalog::advance($engine->apply($state, self::ID, $command['type'], $command['payload']));
+            yield [$command, $state];
+        }
+
+        throw new \LogicException('Computer response exceeded its action limit.');
+    }
+
     /** @return array{type: string, payload: array}|null */
     public function choose(array $state): ?array
     {
@@ -48,7 +64,7 @@ final class ComputerOpponent
         if ($state['phase'] !== 'battle' || $state['turn_player_id'] !== self::ID) {
             return null;
         }
-        if ($state['acted']) {
+        if ($state['acted'] && ! GameEngine::missed($state)) {
             return ['type' => 'end_turn', 'payload' => []];
         }
         if (($state['scenario'] ?? null) === FirstMatch::KEY) {
@@ -128,7 +144,9 @@ final class ComputerOpponent
         if ($turn < 2 || $turn > 6 || $turn % 2 !== 0) {
             return false;
         }
-        $steps = FirstMatch::computerScript()[intdiv($turn, 2)] ?? [];
+        $wardenStunned = $turn === 2 && array_any($state['units'], fn ($u) => $u['owner_id'] === self::ID
+            && $u['character_id'] === 'warden' && ! empty($u['statuses']['stun']));
+        $steps = FirstMatch::computerScript($wardenStunned)[intdiv($turn, 2)] ?? [];
         foreach ($steps as $step) {
             $command = $this->resolveScript($state, $step);
             if (! $command) {

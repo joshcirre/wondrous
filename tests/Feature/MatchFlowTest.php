@@ -39,7 +39,7 @@ class MatchFlowTest extends TestCase
         return $game->refresh();
     }
 
-    private function battle(User $host, User $guest): Game
+    private function deployment(User $host, User $guest): Game
     {
         $game = $this->createMatch($host);
         $this->act($game, $guest, 'join');
@@ -48,9 +48,42 @@ class MatchFlowTest extends TestCase
             $this->act($game, $player, 'draft', ['character_id' => $game->state['offers'][$player->id][0]]);
         }
         self::assertSame('deployment', $game->phase);
+
+        return $game;
+    }
+
+    private function battle(User $host, User $guest): Game
+    {
+        $game = $this->deployment($host, $guest);
         $this->act($game, $host, 'ready');
 
         return $this->act($game, $guest, 'ready');
+    }
+
+    public function test_simultaneous_formation_edits_commute_only_across_opposing_home_rows(): void
+    {
+        [$host, $guest] = $this->users();
+        $game = $this->deployment($host, $guest);
+        $url = '/games/'.$game->code.'/actions';
+        $start = $game->version;
+        $units = collect($game->state['units']);
+        $own = $units->firstWhere('owner_id', $host->id);
+        $other = $units->firstWhere('owner_id', $guest->id);
+        $this->act($game, $host, 'deploy', ['unit_id' => $own['id'], 'x' => 1, 'y' => 6]);
+        $place = ['type' => 'deploy', 'version' => $start, 'unit_id' => $other['id'], 'x' => 2, 'y' => 1];
+        $this->actingAs($guest)->postJson($url, ['version' => $start - 1] + $place)->assertConflict();
+        $this->actingAs($guest)->postJson($url, $place)->assertOk()->assertJsonCount(6, 'game.state.units');
+        $this->actingAs($guest)->postJson($url, $place)->assertConflict();
+        $this->actingAs($host)->postJson($url, ['type' => 'ready', 'version' => $start])->assertConflict();
+        $this->actingAs($host)->postJson($url, ['type' => 'resign', 'version' => $start + 1])->assertConflict();
+        $this->actingAs($host)->postJson($url, ['type' => 'ready', 'version' => $start + 1])->assertOk();
+        $this->actingAs($guest)->postJson($url, ['type' => 'ready', 'version' => $start + 2])
+            ->assertOk()->assertJsonPath('game.state.phase', 'battle');
+        $this->actingAs($guest)->postJson($url, $place)->assertConflict();
+        $deployed = collect($game->refresh()->state['units'])->keyBy('id');
+        self::assertSame(6, $deployed[$own['id']]['y']);
+        self::assertSame(1, $deployed[$other['id']]['y']);
+        self::assertSame($start + 4, $game->version);
     }
 
     public function test_complete_http_match_flow_persists_events_and_guards_versions_and_privacy(): void

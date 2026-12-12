@@ -106,7 +106,7 @@ class ProfileAuthTest extends TestCase
         });
         $this->get('/reset-password/'.$token.'?email='.urlencode($user->email))->assertOk();
         $data = ['token' => $token, 'email' => $user->email, 'password' => 'new-secure-password', 'password_confirmation' => 'new-secure-password'];
-        $this->post('/reset-password', $data)->assertRedirect('/');
+        $this->post('/reset-password', $data)->assertRedirect('/login');
         $this->assertTrue(Hash::check($data['password'], $user->fresh()->password));
         $this->post('/reset-password', $data)->assertSessionHasErrors('email');
         $this->post('/forgot-password', ['email' => 'unknown@example.com'])->assertSessionHas('message', 'If that email belongs to an account, a password reset link has been sent.');

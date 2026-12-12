@@ -58,8 +58,7 @@ export default function Collection() {
                 <Head title="Your warband" />
                 <div className="page-heading">
                     <div>
-                        <Eyebrow>The living collection</Eyebrow>
-                        <h1>Your warband.</h1>
+                        <h1>Your warband</h1>
                         <p className="muted">
                             {props.progression?.hints.loadouts}
                         </p>
@@ -73,8 +72,7 @@ export default function Collection() {
             <Head title="Your warband" />
             <div className="page-heading">
                 <div>
-                    <Eyebrow>The living collection</Eyebrow>
-                    <h1>Many paths to victory.</h1>
+                    <h1>Your warband</h1>
                     <p className="muted">
                         Master their strengths. Know their counters. Choose your
                         company.
@@ -93,7 +91,7 @@ export default function Collection() {
                     <div className="section-heading">
                         <div>
                             <Eyebrow>Your draft preferences</Eyebrow>
-                            <h2>A familiar face in the draw.</h2>
+                            <h2>Draft preferences</h2>
                         </div>
                         <button
                             type="button"
@@ -152,7 +150,7 @@ export default function Collection() {
                 <aside className="summon-panel">
                     <SparklesIcon />
                     <Eyebrow>Answer the calling</Eyebrow>
-                    <h2>A new ally awaits.</h2>
+                    <h2>Summon a specialist</h2>
                     <p>
                         Open a summon to keep a specialist. Each has a 25%
                         chance; duplicates return 40 crowns.

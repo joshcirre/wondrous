@@ -111,6 +111,9 @@ class GameOptionsTest extends TestCase
         self::assertFalse($turnOne['options']['cues']['breakdown']);
         self::assertFalse($turnOne['options']['cues']['skill_strip']);
         self::assertSame(1, $turnOne['state']['turn_number']);
+        $this->actingAs($host)->postJson('/games/'.$game->code.'/actions', [
+            'type' => 'skill', 'version' => $game->version, 'unit_id' => $turnOne['state']['units'][0]['id'],
+        ])->assertUnprocessable()->assertJsonPath('message', 'Skills unlock on your fourth turn.');
     }
 
     public function test_reduced_board_can_be_turned_off_when_creating_a_match(): void

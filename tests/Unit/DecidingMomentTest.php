@@ -239,7 +239,7 @@ class DecidingMomentTest extends TestCase
 
         $loser = DecidingMoment::forViewer($state, 2);
         self::assertSame(
-            'Turn 1: their Iron Warden defeated your Sun Cleric, leaving them without healing.',
+            'Turn 1: their Iron Warden defeated your Sun Cleric, leaving you without healing.',
             $loser['text'],
         );
         self::assertNotNull($loser['lesson']);

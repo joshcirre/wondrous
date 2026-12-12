@@ -8,6 +8,7 @@ import {
     ChevronLeftIcon,
     ChevronRightIcon,
 } from "@heroicons/react/16/solid";
+import Review from "../court/Review";
 import GameDisplay from "../components/GameDisplay";
 import { Eyebrow } from "../components/Shell";
 import { Portrait } from "../components/CharacterCard";
@@ -30,6 +31,8 @@ const actionNames: Record<string, string> = {
     deploy: "Formation adjusted",
     ready: "Formation locked",
     move: "Movement",
+    undo_move: "Move undone",
+    scenario: "Guided match begins",
     attack: "Basic attack",
     skill: "Ability used",
     face: "Facing changed",
@@ -87,6 +90,8 @@ export default function Replay() {
         ),
     );
     const [playing, setPlaying] = useState(false);
+    const [detailed, setDetailed] = useState(false);
+    const [webgl, setWebgl] = useState<boolean>();
     const [speed, setSpeed] = useState(1);
     const [perspective, setPerspective] = useState(auth.user!.id);
     const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -179,6 +184,56 @@ export default function Replay() {
         }
     }, [index]);
     const actor = actorName(state.players, frame?.actor_id ?? null);
+    function togglePlayback() {
+        if (index === frames.length - 1) setIndex(0);
+        setPlaying(!playing);
+    }
+    function openDetails() {
+        setPlaying(false);
+        // Some browsers restrict WebGL. Keep their timeline and stat changes
+        // accessible without ever asking Three to create a renderer.
+        if (webgl === undefined) {
+            try {
+                const context = document
+                    .createElement("canvas")
+                    .getContext("webgl2");
+                setWebgl(!!context);
+                context?.getExtension("WEBGL_lose_context")?.loseContext();
+            } catch {
+                setWebgl(false);
+            }
+        }
+        setDetailed(true);
+    }
+    if (frame && !detailed)
+        return (
+            <Review
+                game={{
+                    ...game,
+                    state,
+                    version: frame.version,
+                    options: null,
+                    lesson: null,
+                }}
+                catalog={catalog}
+                facts={status_catalog}
+                actor={actor}
+                title={moment(frame)}
+                action={actionNames[frame.action] || frame.action}
+                log={newLog}
+                index={index}
+                length={frames.length}
+                boundaries={boundaries}
+                playing={playing}
+                perspective={perspective}
+                speed={speed}
+                seek={seek}
+                togglePlayback={togglePlayback}
+                setSpeed={setSpeed}
+                setPerspective={setPerspective}
+                detailed={openDetails}
+            />
+        );
     return (
         <GameDisplay label="Replay display">
             <Head title={`Review · ${game.name}`} />
@@ -187,7 +242,16 @@ export default function Replay() {
                     <Eyebrow>Match review · {game.code}</Eyebrow>
                     <h1>{game.name}</h1>
                 </div>
-                <p className="muted">Recorded outcomes · Read-only replay</p>
+                <button
+                    type="button"
+                    className="button"
+                    onClick={() => {
+                        setDetailed(false);
+                        setPlaying(false);
+                    }}
+                >
+                    Illustrated replay
+                </button>
                 <Link className="button small" href={`/games/${game.code}`}>
                     Match result
                 </Link>
@@ -225,11 +289,7 @@ export default function Replay() {
                                 type="button"
                                 className="button primary"
                                 disabled={frames.length < 2}
-                                onClick={() => {
-                                    if (index === frames.length - 1)
-                                        setIndex(0);
-                                    setPlaying(!playing);
-                                }}
+                                onClick={togglePlayback}
                             >
                                 {playing ? <PauseIcon /> : <PlayIcon />}
                                 {playing ? "Pause" : "Play"}
@@ -372,27 +432,40 @@ export default function Replay() {
                             </div>
                         </aside>
                         <div className="battle-canvas">
-                            <Suspense
-                                fallback={
-                                    <div className="scene-loading">
-                                        Restoring the recorded battlefield…
-                                    </div>
-                                }
-                            >
-                                <Battlefield
-                                    units={state.units}
-                                    viewerId={perspective}
-                                    statusFacts={status_catalog}
-                                    homeSide={
-                                        perspective === state.host_id
-                                            ? "south"
-                                            : "north"
+                            {webgl ? (
+                                <Suspense
+                                    fallback={
+                                        <div className="scene-loading">
+                                            Restoring the recorded battlefield…
+                                        </div>
                                     }
-                                    selectedId={selectedId}
-                                    onSelect={setSelectedId}
-                                    onTile={() => {}}
-                                />
-                            </Suspense>
+                                >
+                                    <Battlefield
+                                        units={state.units}
+                                        viewerId={perspective}
+                                        statusFacts={status_catalog}
+                                        homeSide={
+                                            perspective === state.host_id
+                                                ? "south"
+                                                : "north"
+                                        }
+                                        selectedId={selectedId}
+                                        onSelect={setSelectedId}
+                                        onTile={() => {}}
+                                    />
+                                </Suspense>
+                            ) : (
+                                <div className="scene-loading">
+                                    <p>3D is unavailable in this browser.</p>
+                                    <button
+                                        type="button"
+                                        className="button"
+                                        onClick={() => setDetailed(false)}
+                                    >
+                                        Use the illustrated board
+                                    </button>
+                                </div>
+                            )}
                             {!state.units.length && (
                                 <div className="replay-draft-overlay">
                                     {state.players.map((p) => (

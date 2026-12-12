@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Source from the project root. The locked nette packages support PHP through 8.5.
+find_wondrous_php() {
+  local candidate executable
+  local candidates=(php php8.5 php8.4 /opt/homebrew/opt/php@8.{5,4}/bin/php /usr/local/opt/php@8.{5,4}/bin/php)
+  if [[ -n "${WONDROUS_PHP:-}" ]]; then
+    candidates=("$WONDROUS_PHP")
+  fi
+  for candidate in "${candidates[@]}"; do
+    executable="$(command -v "$candidate" 2>/dev/null)" || continue
+    if "$executable" -r 'exit(PHP_VERSION_ID >= 80401 && PHP_VERSION_ID < 80600 ? 0 : 1);' >/dev/null 2>&1; then
+      printf '%s\n' "$executable"
+      return 0
+    fi
+  done
+  echo 'Wondrous needs PHP 8.4.1 through 8.5.x. Set WONDROUS_PHP to a compatible executable.' >&2
+  return 1
+}
+
+WONDROUS_PHP="$(find_wondrous_php)"
+export WONDROUS_PHP
+export PATH="$(dirname "$WONDROUS_PHP"):$PATH"

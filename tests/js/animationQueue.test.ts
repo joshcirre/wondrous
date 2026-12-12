@@ -587,5 +587,34 @@ describe("createAnimationQueue", () => {
         assert.equal(q.view().floats[0].y, 4);
         assert.equal(q.view().floats[0].unitId, "2-warden");
         assert.equal(q.view().effects[0].kind, "streak");
+        assert.equal(q.view().poses["2-warden"].hp, 6);
+    });
+
+    it("changes health on impact, leaving misses and blocks alone", ()=>{
+        for(const outcome of ["hit","miss","block"] as const){
+            const {q,time}=queue();
+            q.pushEvents([attackEvent({outcome,damage:outcome==="hit"?24:0})],{units});
+            assert.equal(q.view().poses["2-warden"].hp,40);
+            q.advance(time.add(TIMING.projectileMs));
+            assert.equal(q.view().poses["2-warden"].hp,outcome==="hit"?16:40);
+        }
+    });
+    it("shows the drain and the actual healing of Soul Tithe separately", ()=>{
+        const {q}=queue({reducedMotion:true});
+        q.pushEvents([{type:"skill",skill:"Soul Tithe",unit_id:"1-knight",owner_id:1,
+            target_ids:["2-warden"],amounts:{"2-warden":31,"1-knight":8},statuses:{}}],
+            {units:units.map(u=>u.id==="1-knight"?{...u,hp:102}:u)});
+        const view=q.view();
+        assert.equal(view.poses["2-warden"].hp,9);
+        assert.equal(view.poses["1-knight"].hp,110);
+        assert.deepEqual(view.floats.map(f=>[f.kind,f.value]),[["hit",31],["heal",8]]);
+    });
+    it("describes a ward without adding to the health bar",()=>{
+        const {q}=queue({reducedMotion:true});
+        q.pushEvents([{type:"skill",skill:"Bastion",unit_id:"1-knight",owner_id:1,target_ids:["1-ranger"],
+            amounts:{},statuses:{"1-ranger":{ward:2}}}],{units});
+        assert.equal(q.view().poses["1-ranger"].hp,82);
+        assert.equal(q.view().floats[0].title,"Ward");
+        assert.equal(q.view().floats[0].value,undefined);
     });
 });

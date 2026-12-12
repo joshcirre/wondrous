@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from "@inertiajs/react";
-import Shell, { Eyebrow } from "../components/Shell";
+import Shell from "../components/Shell";
 import { ArrowRightIcon } from "@heroicons/react/16/solid";
 import type { Shared } from "../types";
 import "../../css/replay.css";
@@ -30,8 +30,7 @@ export default function ReplayArchive() {
             <Head title="Match archive" />
             <div className="page-heading">
                 <div>
-                    <Eyebrow>Learn from every battle</Eyebrow>
-                    <h1>Your match archive.</h1>
+                    <h1>Replays</h1>
                     <p className="muted">
                         Revisit every draft, formation and decisive move.
                     </p>
@@ -99,10 +98,10 @@ export default function ReplayArchive() {
                     ))
                 ) : (
                     <div className="empty-arena">
-                        <h2>No matches here yet.</h2>
+                        <h2>No matches yet</h2>
                         <p>Finished games will appear here, ready to replay.</p>
                         <Link className="button" href="/">
-                            Find your next rival
+                            Back to arena
                         </Link>
                     </div>
                 )}

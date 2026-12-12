@@ -2,129 +2,106 @@ import { Link, router, usePage } from "@inertiajs/react";
 import { useState, type ReactNode } from "react";
 import {
     Bars3Icon,
-    XMarkIcon,
     ArrowRightStartOnRectangleIcon,
-    SparklesIcon,
-} from "@heroicons/react/16/solid";
+    BookOpenIcon,
+    HomeIcon,
+} from "@heroicons/react/20/solid";
 import type { Shared } from "../types";
 import { Portrait } from "./CharacterCard";
-export function Brand() {
-    return (
-        <Link href="/" className="brand" aria-label="Homepage">
-            <img src="/favicon.svg" alt="" />
-            <div>
-                Wondrous<small>The sixfold arena</small>
-            </div>
-        </Link>
-    );
-}
-export default function Shell({
-    children,
-    wide = false,
-}: {
-    children: ReactNode;
-    wide?: boolean;
-}) {
-    const { auth, flash, progression } = usePage<Shared>().props;
+import { Emblem, Panorama, Wordmark } from "../court/Art";
+import { Overlay } from "../court/Panels";
+import "../../css/arena.css";
+
+export function ArenaHeader() {
+    const { auth, progression } = usePage<Shared>().props;
     const [open, setOpen] = useState(false);
-    const url = usePage().url;
+    const url = usePage().url.split("?")[0];
     const unlocks = progression?.unlocks;
     const links = [
-        ["/", "The arena"],
-        ...(unlocks?.loadouts ? [["/collection", "Your warband"] as const] : []),
-        ...(unlocks?.rankings ? [["/rankings", "Rankings"] as const] : []),
+        ["/", "Arena"],
+        ...(unlocks?.loadouts ? [["/collection", "Your warband"]] : []),
+        ...(unlocks?.rankings ? [["/rankings", "Rankings"]] : []),
         ["/replays", "Replays"],
         ["/guide", "Field guide"],
-        ...(auth.user ? [["/profile", "Profile"] as const] : []),
+        ["/profile", "Profile"],
     ];
+    const user = auth.user!;
     return (
-        <div className="app-shell isolate">
-            <header className="site-header">
-                <Brand />
-                <nav className="desktop-nav" aria-label="Main navigation">
-                    {links.map(([href, name]) => (
-                        <Link
-                            key={href}
-                            href={href}
-                            className={url === href ? "active" : ""}
-                        >
-                            {name}
-                        </Link>
-                    ))}
-                </nav>
-                <div className="account-nav">
-                    {auth.user && (
-                        <>
-                            {unlocks?.crowns && (
-                            <div
-                                className="wallet"
-                                title="Earn crowns through battle"
-                            >
-                                <SparklesIcon />
-                                {auth.user.currency}
-                                <span>crowns</span>
-                            </div>
-                            )}
-                            <Link
-                                href="/profile"
-                                className="account-avatar profile-avatar"
-                                title={`View ${auth.user.name}'s profile`}
-                                aria-label={`View profile for ${auth.user.name}`}
-                            >
-                                {auth.user.avatar_character_id ? (
-                                    <Portrait
-                                        id={auth.user.avatar_character_id}
-                                    />
-                                ) : (
-                                    auth.user.name.slice(0, 1)
-                                )}
-                            </Link>
-                            <button
-                                type="button"
-                                className="icon-button"
-                                aria-label="Sign out"
-                                onClick={() => router.post("/logout")}
-                            >
-                                <ArrowRightStartOnRectangleIcon />
-                            </button>
-                        </>
-                    )}
-                    <button
-                        type="button"
-                        className="icon-button mobile-toggle"
-                        aria-label="Toggle navigation"
-                        aria-expanded={open}
-                        onClick={() => setOpen(!open)}
+        <header className="arena-head">
+            <Wordmark />
+            <nav aria-label="Player">
+                {unlocks?.crowns && (
+                    <span className="arena-coins">
+                        <Emblem name="crown" />
+                        {user.currency}
+                        <span className="sr-only"> crowns</span>
+                    </span>
+                )}
+                <Link href="/profile" className="arena-profile" aria-label={user.name + "’s profile"}>
+                    <Portrait id={user.avatar_character_id || "knight"} />
+                    <span>{user.name}</span>
+                </Link>
+                {url === "/" ? (
+                    <Link
+                        href="/guide"
+                        className="round-key"
+                        aria-label="Field guide"
+                        title="Field guide"
                     >
-                        {open ? <XMarkIcon /> : <Bars3Icon />}
-                    </button>
-                </div>
-            </header>
+                        <BookOpenIcon />
+                    </Link>
+                ) : (
+                    <Link href="/" className="round-key" aria-label="Arena" title="Arena">
+                        <HomeIcon />
+                    </Link>
+                )}
+                <button
+                    type="button"
+                    className="round-key"
+                    onClick={() => setOpen(true)}
+                    aria-label="Navigation"
+                    aria-haspopup="dialog"
+                    aria-expanded={open}
+                >
+                    <Bars3Icon />
+                </button>
+            </nav>
             {open && (
-                <nav className="mobile-nav" aria-label="Mobile navigation">
-                    {links.map(([href, name]) => (
-                        <Link
-                            key={href}
-                            href={href}
-                            onClick={() => setOpen(false)}
-                        >
-                            {name}
-                        </Link>
-                    ))}
-                </nav>
+                <Overlay label={user.name} close={() => setOpen(false)}>
+                    <nav className="pause-actions" aria-label="Navigation">
+                        {links.map(([href, name]) => (
+                            <Link
+                                href={href}
+                                key={href}
+                                onClick={() => setOpen(false)}
+                                aria-current={href === url ? "page" : undefined}
+                            >
+                                {name}
+                            </Link>
+                        ))}
+                        <button type="button" onClick={() => router.post("/logout")}>
+                            <ArrowRightStartOnRectangleIcon />
+                            Sign out
+                        </button>
+                    </nav>
+                </Overlay>
             )}
+        </header>
+    );
+}
+
+export default function Shell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+    const { flash } = usePage<Shared>().props;
+    return (
+        <div className="app-shell realm library">
+            <Panorama />
+            <ArenaHeader />
             {flash?.message && (
                 <div role="status" className="flash">
                     {flash.message}
                 </div>
             )}
             <main className={wide ? "main wide" : "main"}>{children}</main>
-            <footer className="site-footer">
-                <span>
-                    Wondrous <b>✦</b> Six champions. One victor.
-                </span>
-                <span>All strength is earned on the board.</span>
-            </footer>
         </div>
     );
 }

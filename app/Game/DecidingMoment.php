@@ -183,7 +183,11 @@ final class DecidingMoment
             ];
         }
         if ($rule === 'decisive_defeat' && ($facts['consequence'] ?? null)) {
-            $values['consequence'] = LessonCatalog::CONSEQUENCE[$facts['consequence']] ?? '';
+            $consequence = $facts['consequence'];
+            if (! $spectator && $viewerId === $facts['defender_owner_id']) {
+                $consequence .= '_viewer';
+            }
+            $values['consequence'] = LessonCatalog::CONSEQUENCE[$consequence] ?? '';
             $template = LessonCatalog::DECIDING['decisive_defeat_consequence'];
         } elseif ($rule === 'flanking_hit' && ($facts['flank'] ?? null) === 'backstab') {
             $template = LessonCatalog::DECIDING['flanking_backstab'];

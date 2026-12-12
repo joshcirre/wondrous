@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Game\CharacterCatalog;
 use App\Models\Game;
+use App\Services\GuestPractice;
 use App\Services\MatchService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -12,10 +13,10 @@ use Inertia\Inertia;
 
 class GameController extends Controller
 {
-    public function lobby(Request $request, MatchService $matches)
+    public function lobby(Request $request, MatchService $matches, GuestPractice $practice)
     {
         if (! $request->user()) {
-            return Inertia::render('Auth', ['catalog' => CharacterCatalog::all()]);
+            return Inertia::render('Game', ['game' => $practice->board($request), 'catalog' => CharacterCatalog::all()]);
         }
         $id = $request->user()->id;
         Game::where(fn ($q) => $q->where('host_id', $id)->orWhere('guest_id', $id))->where('turn_due_at', '<=', now())->where('phase', '!=', 'finished')->get()->each(fn ($g) => $matches->expire($g));
@@ -29,25 +30,52 @@ class GameController extends Controller
         return Inertia::render('Lobby', ['catalog' => CharacterCatalog::all(), 'games' => $games, 'active' => $active?->code, 'active_games' => $activeGames, 'recent' => $recent, 'first_match_available' => $firstMatchAvailable]);
     }
 
+    public function practiceState(Request $request, GuestPractice $practice)
+    {
+        return response()->json(['game' => $practice->board($request)]);
+    }
+
+    public function practiceAction(Request $request, GuestPractice $practice)
+    {
+        $command = $request->validate([
+            'id' => 'required|string', 'version' => 'required|integer|min:1',
+            'type' => 'required|string|in:move,undo_move,attack,skill,face,end_turn,resign,restart',
+        ]);
+        $command += $request->only('unit_id', 'target_id', 'x', 'y', 'facing');
+
+        return response()->json(['game' => $practice->board($request, $command)]);
+    }
+
     public function create(Request $r, MatchService $matches)
     {
         $v = $r->validate(['name' => 'required|string|max:60', 'ranked' => 'required|boolean', 'time_control' => 'sometimes|required|in:live,correspondence', 'mode' => 'sometimes|required|in:multiplayer,practice', 'reduced_board' => 'sometimes|boolean', 'scenario' => 'sometimes|nullable|in:first_match']);
         abort_if(($v['scenario'] ?? null) === 'first_match' && ($v['mode'] ?? 'multiplayer') !== 'practice', 422, 'First match is a practice scenario.');
-        $g = $matches->create($r->user(), $v['name'], $v['ranked'], $v['time_control'] ?? 'live', $v['mode'] ?? 'multiplayer', $v['reduced_board'] ?? true, $v['scenario'] ?? null);
+        $mode = $v['mode'] ?? 'multiplayer';
+        $g = $matches->create($r->user(), $v['name'], $v['ranked'], $v['time_control'] ?? 'live', $mode,
+            $v['reduced_board'] ?? ($mode === 'multiplayer'), $v['scenario'] ?? null);
 
         return response()->json(['code' => $g->code], 201);
     }
 
-    public function show(Request $r, string $code)
+    public function show(Request $r, string $code, MatchService $matches)
     {
-        $g = $this->find($r, $code);
+        $g = Game::where('code', strtoupper($code))->first();
+        if (! $g || ! $this->canOpen($g, $r)) {
+            $status = $g ? 403 : 404;
+            abort_if($r->expectsJson(), $status);
+
+            return Inertia::render('Game', ['game' => null])->toResponse($r)->setStatusCode($status);
+        }
+        $g = $matches->expire($g);
 
         return Inertia::render('Game', ['game' => $g->visibleTo($r->user()->id), 'catalog' => CharacterCatalog::all()]);
     }
 
-    public function state(Request $r, string $code)
+    public function state(Request $r, string $code, MatchService $matches)
     {
-        $g = $this->find($r, $code);
+        $g = Game::where('code', strtoupper($code))->firstOrFail();
+        abort_unless($this->canOpen($g, $r), 403);
+        $g = $matches->expire($g);
 
         return response()->json(['game' => $g->visibleTo($r->user()->id), 'catalog' => CharacterCatalog::all(), 'viewer_id' => $r->user()->id]);
     }
@@ -76,19 +104,16 @@ class GameController extends Controller
 
     public function action(Request $r, string $code, MatchService $matches)
     {
-        $v = $r->validate(['type' => 'required|string|in:join,draft,deploy,ready,move,attack,skill,face,end_turn,resign', 'version' => 'required|integer|min:0']);
+        $v = $r->validate(['type' => 'required|string|in:join,draft,deploy,ready,move,undo_move,attack,skill,face,end_turn,resign', 'version' => 'required|integer|min:0']);
         $g = Game::where('code', strtoupper($code))->firstOrFail();
         $g = $matches->act($g, $r->user(), $v['type'], $r->only('character_id', 'unit_id', 'target_id', 'x', 'y', 'facing'), $v['version']);
 
         return response()->json(['game' => $g->visibleTo($r->user()->id)]);
     }
 
-    private function find(Request $r, string $code): Game
+    private function canOpen(Game $game, Request $request): bool
     {
-        $g = Game::where('code', strtoupper($code))->firstOrFail();
-        abort_unless($g->hasPlayer($r->user()->id) || ($g->phase === 'lobby' && $g->mode !== 'practice'), 403);
-
-        return app(MatchService::class)->expire($g);
+        return $game->hasPlayer($request->user()->id) || ($game->phase === 'lobby' && $game->mode !== 'practice');
     }
 
     public function replayArchive(Request $r)

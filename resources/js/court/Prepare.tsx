@@ -1,0 +1,282 @@
+import { useState } from "react";
+import { ArrowRightIcon, CheckIcon, ClipboardIcon } from "@heroicons/react/20/solid";
+import { Link } from "@inertiajs/react";
+import type { Game, Catalog } from "../types";
+import type { Command } from "./useMatch";
+import { roles } from "./Orders";
+import { art, Emblem, Gilt } from "./Art";
+import Deadline from "../components/Deadline";
+
+export default function Prepare({
+    game,
+    viewer,
+    catalog,
+    command,
+    locked,
+    mine,
+}: {
+    game: Game;
+    viewer: number;
+    catalog: Catalog;
+    command: Command;
+    locked: boolean;
+    mine: boolean;
+}) {
+    const [copied, setCopied] = useState(false);
+    const [codeOnly, setCodeOnly] = useState(false);
+    const [pick, setPick] = useState("");
+    const { state } = game;
+    if (state.phase === "lobby")
+        return (
+            <Gilt className="invite-sheet">
+                <Emblem name="attack" />
+                <h1>{game.name}</h1>
+                <p>
+                    {game.ranked
+                        ? "Ranked"
+                        : game.time_control === "correspondence"
+                          ? "24 hours per turn"
+                          : "Friendly match"}{" "}
+                    · Hosted by {state.players[0].name}
+                </p>
+                {mine ? (
+                    <>
+                        <h2>Invite a friend</h2>
+                        <p>Share this code or send the link. The draft starts when they join.</p>
+                        <div className="invite-pin">{game.code}</div>
+                        <button
+                            className="game-button go"
+                            type="button"
+                            onClick={async () => {
+                                try {
+                                    await navigator.clipboard.writeText(
+                                        window.location.origin + "/games/" + game.code,
+                                    );
+                                    setCopied(true);
+                                } catch {
+                                    setCodeOnly(true);
+                                }
+                            }}
+                        >
+                            {copied ? <CheckIcon /> : <ClipboardIcon />}
+                            {copied ? "Link copied" : "Copy invitation"}
+                        </button>
+                        {codeOnly && (
+                            <p role="status">Copy the address from your browser to share this match.</p>
+                        )}
+                    </>
+                ) : (
+                    <>
+                        <p>Take turns choosing six champions, then arrange your formation.</p>
+                        <button
+                            type="button"
+                            className="game-button go"
+                            disabled={locked}
+                            onClick={() => void command("join")}
+                        >
+                            Join match <ArrowRightIcon />
+                        </button>
+                    </>
+                )}
+                <Link href="/">Back to arena</Link>
+            </Gilt>
+        );
+
+    const foe = state.players.find((p) => p.id !== viewer)!;
+    const own = state.draft_picks[viewer];
+    const opposing = state.draft_picks[foe.id];
+    const choosing = state.turn_player_id === viewer;
+    const offers = state.offers[viewer] ?? [];
+    const chosen = offers.includes(pick) && catalog[pick];
+    const practice = game.mode === "practice";
+    function lineup(ids: string[], enemy: boolean) {
+        return (
+            <div className="lineup">
+                <Emblem name={enemy ? "red" : "blue"} />
+                {Array.from({ length: 6 }, (_, i) => (
+                    <div key={i}>
+                        {ids[i] ? (
+                            <img
+                                src={art + "pieces/" + (enemy ? "red-" : "") + ids[i] + ".webp"}
+                                alt={catalog[ids[i]].name}
+                                title={catalog[ids[i]].name}
+                            />
+                        ) : (
+                            <span>{i + 1}</span>
+                        )}
+                    </div>
+                ))}
+            </div>
+        );
+    }
+    return (
+        <Gilt className="prepare-sheet">
+            <div className="prepare-intro" role="status">
+                <h1>{choosing ? "Pick a champion" : foe.name + " is picking"}</h1>
+                <p>
+                    {choosing
+                        ? "Pick " + Math.min(own.length + 1, 6) + " of 6"
+                        : "Plan your next pick."}
+                </p>
+                <Deadline due={game.turn_due_at} prefix="Pick" />
+            </div>
+            <div className="lineups">
+                {lineup(own, false)}
+                {lineup(opposing, true)}
+            </div>
+            <div className={"picks" + (practice ? " wide-picks" : "")}>
+                {offers.map((id) => (
+                    <button
+                        key={id}
+                        type="button"
+                        aria-pressed={id === pick}
+                        disabled={locked}
+                        onClick={() => setPick(id)}
+                    >
+                        <img alt="" src={art + "heroes/" + id + ".webp"} />
+                        <strong>{catalog[id].name}</strong>
+                        <small>{catalog[id].role}</small>
+                    </button>
+                ))}
+            </div>
+            <div className="pick-foot">
+                {chosen ? (
+                    <div>
+                        <h3>{roles[chosen.id]}</h3>
+                        <p>
+                            <b>{chosen.skill.name}</b> · {chosen.skill.description}
+                        </p>
+                        <p>
+                            {chosen.hp} HP · Move {chosen.move} · Range {chosen.range} · Attack{" "}
+                            {chosen.attack}
+                        </p>
+                    </div>
+                ) : (
+                    <p>Select a portrait to see what the champion does.</p>
+                )}
+                <button
+                    type="button"
+                    className="game-button go"
+                    disabled={!choosing || !chosen || locked}
+                    onClick={() =>
+                        void command("draft", { character_id: pick }).then((ok) => {
+                            if (ok) setPick("");
+                        })
+                    }
+                >
+                    {!choosing ? "Their pick" : chosen ? "Pick " + chosen.name : "Choose a champion"}
+                    <ArrowRightIcon />
+                </button>
+            </div>
+        </Gilt>
+    );
+}
+
+export function Result({
+    game,
+    viewer,
+    command,
+    guest,
+    locked,
+    catalog,
+}: {
+    game: Game;
+    viewer: number;
+    command: Command;
+    guest: boolean;
+    locked: boolean;
+    catalog: Catalog;
+}) {
+    const { state } = game;
+    const won = state.winner_id === viewer;
+    const practice = game.mode === "practice";
+    const reward = state.rewards?.[viewer];
+    const loans = state.reward_candidates[viewer] ?? [];
+    const ended = state.finish_reason === "resign" && (practice || state.winner_id == null);
+    return (
+        <Gilt className={"result-sheet" + (won ? " victorious" : "")}>
+            <div className="result-title" role="status">
+                {ended || state.winner_id == null ? (
+                    <Emblem name="end" />
+                ) : (
+                    <img
+                        className="result-art"
+                        alt=""
+                        src={art + (won ? "victory" : "defeat") + ".webp"}
+                    />
+                )}
+                <h1>
+                    {state.winner_id == null
+                        ? state.finish_reason === "resign"
+                            ? "Arena closed"
+                            : "Draw"
+                        : won
+                          ? "Victory!"
+                          : ended
+                            ? "Practice ended"
+                            : "Defeat"}
+                </h1>
+            </div>
+            {state.deciding?.text && (
+                <p>
+                    {state.finish_reason === "elimination" && (
+                        <strong className="result-highlight">Turning point</strong>
+                    )}
+                    {state.deciding.text}
+                </p>
+            )}
+            {state.finish_reason === "elimination" && state.deciding?.lesson && (
+                <p>{state.deciding.lesson.text}</p>
+            )}
+            {!practice && reward && (
+                <p>
+                    {reward.currency > 0 && "+" + reward.currency + " crowns "}
+                    {game.ranked &&
+                        (reward.rating_delta > 0 ? "+" : "") + reward.rating_delta + " rating"}
+                </p>
+            )}
+            {!practice &&
+                won &&
+                state.turn_number >= 9 &&
+                !!loans.length &&
+                (game.reward_claimed ? (
+                    <p>Champion claimed</p>
+                ) : (
+                    <>
+                        <p>Keep one specialist. Duplicates grant 40 crowns.</p>
+                        {loans.map((id) => (
+                            <button
+                                type="button"
+                                className="game-button"
+                                key={id}
+                                disabled={locked}
+                                onClick={() => void command("claim", { character_id: id })}
+                            >
+                                {catalog[id].name}
+                            </button>
+                        ))}
+                    </>
+                ))}
+            {guest ? (
+                <>
+                    <button
+                        className="game-button go"
+                        type="button"
+                        disabled={locked}
+                        onClick={() => void command("restart")}
+                    >
+                        Play again
+                    </button>
+                    <Link href="/login">Sign in for multiplayer</Link>
+                </>
+            ) : (
+                <>
+                    <Link href="/" className="game-button go">
+                        Back to arena
+                    </Link>
+                    <Link href={"/games/" + game.code + "/replay"}>Review match</Link>
+                </>
+            )}
+        </Gilt>
+    );
+}

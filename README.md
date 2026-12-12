@@ -1,71 +1,60 @@
 # Wondrous
 
-A playable multiplayer fantasy tactics MVP: Laravel 13, React 19 + Inertia 2, Three.js / React Three Fiber, Reverb and Thunk Verbs. Six champions per commander on an 8×8 tabletop battlefield.
+Six champions per side. One champion per turn. Win by taking the last red piece on an 8 × 8 fantasy chessboard.
 
-## Run locally
+[Play locally](http://127.0.0.1:8005) after setup. The first visit opens a real match against the computer, ready to play in the browser.
 
-Requires PHP **8.4.1+**, Composer 2, Node 22+ (Node 24 LTS recommended), npm. SQLite is the default; no Redis required.
+## Start the game
 
-```bash
+Install PHP 8.4.1 through 8.5.x, Composer 2, Node 22.12 or newer and npm. PHP 8.5 and Node 24 LTS are good defaults. The project uses SQLite locally.
+
+```sh
 ./bin/setup
 ./bin/dev
 ```
 
-Open **http://127.0.0.1:8005**. The dev command runs Laravel, the database queue worker, Reverb on 8080, the correspondence scheduler, and Vite. Override the web port with `WONDROUS_PORT=8006 ./bin/dev` and update APP_URL if needed. Set `WONDROUS_PHP=/path/to/php` to choose a PHP executable. Scripts also recognize Homebrew PHP 8.4 if the system PHP fails.
+The development process runs Laravel on port 8005, Vite, a queue worker, Reverb on 8080 and the correspondence scheduler. The scripts try the default PHP, then versioned executables and Homebrew paths. Set `WONDROUS_PHP` to select an executable explicitly. To change the web port, run `WONDROUS_PORT=8006 ./bin/dev` and adjust `APP_URL` in your local environment.
 
-Create two accounts in separate browser profiles/private sessions. One creates an arena, copies the invite, and the other joins. The draft starts immediately when the second commander joins. Draft six champions each, arrange both formations, lock them, and play alternating turns. A browser refresh restores the saved match.
+## Play your first turn
 
-Optional **local-only** accounts:
+1. The Dawn Knight is selected. Choose the boot on the gold square directly ahead.
+2. Choose the marked Iron Warden. The percentage includes the chance of a block.
+3. If the attack misses, a violet target offers Shield Bash. It costs 20 mana and always lands. A hit or a block spends the attack.
+4. Choose **End turn**. Watch the computer respond. Your Knight will rest while another champion acts.
 
-```bash
-php artisan db:seed --class=DemoSeeder
-```
+You can change pieces until you commit a move, change facing, attack or cast. You can also attack first. In practice, the undo arrow reverses a move made before combat. Open a portrait to inspect a champion. The question mark brings up the short rules and keyboard controls. Sound, coordinates and facing arrows are in the game menu.
 
-- `rowan` / `wondrous-demo`
-- `elara` / `wondrous-demo`
+The first four turns introduce movement, recovery, a rear strike and magic. The gold boot suggests one legal move. You can take another route or use a different champion. [Board cues and controls](docs/board-cues.md) · [Full rules](docs/RULES.md)
 
-The demo seeder refuses production and never resets existing accounts. There is no demo-login bypass.
+## Guest, account and multiplayer play
 
-## What is playable
+- **Guest practice** stays with the browser session. Reloading the page resumes that board while the session and cache entry last. Signing in starts a separate account session. Guest practice creates no account, permanent replay or rewards.
+- **Account play** starts at [Sign in](http://127.0.0.1:8005/login). Play a guided match or choose standard practice. Standard practice introduces formations after one finish and the full draft after two. An unfinished practice game can stay open alongside multiplayer. Practice has no timer, rating changes, crowns or card claims.
+- **Multiplayer** lets you host a match or join by code or invitation link. Each player drafts six champions, then sets a hidden formation. Live matches have no turn clock. Correspondence allows 24 hours for a pick, formation or complete turn. Ranked and correspondence play unlock after a win or five qualifying finishes.
+- **Replays** are private to participants in finished account games. Review actions on the illustrated board, flip perspective, change playback speed or open the detailed timeline and optional 3D view.
+- **Collection** choices influence draft offers. Everyone can play the same twelve champions with the same stats, including four specialists available on loan.
 
-- Username/password registration and sign-in, recovery email, editable display names with local profanity screening, twelve character avatars, and password management using Laravel sessions and the password broker.
-- Ranked/friendly live games and unranked correspondence: 24 hours per complete battle turn, per draft pick, and per formation setup. Multiple correspondence boards can run alongside one live game, with deadlines shown in My games.
-- Alternating three-card offers, six unique picks, eight shared champions plus four equally available specialist loans. Up to four owned specialist preferences influence draft offers without changing stats.
-- Full-width play, browser fullscreen and focus views, saved UI density/panel/board-height settings. Hidden pregame positioning, true 3D mesh miniatures, orbit/zoom, selectable units and highlighted valid tiles. A destination dropdown provides a second way to move.
-- One active champion per turn: move plus attack OR skill, facing, mana, cooldowns, recovery, directional blocks, hit rolls, burn, stun, root, healing, armor, and Herald aura/death bonus.
-- Win by eliminating the enemy team or concession. Elo rating, crown rewards, random specialist pulls, duplicate refunds, and one-time winning loan claims. Currency/claims require eight completed battle turns; early battle concessions still settle rating.
-- Autumn woodland court with animated leaves, castle scenery, warm medieval UI, an original illustrated landscape, twelve champion portraits, collection, rankings and a field guide.
-- Participant-only completed match archive and 3D replay: play/pause/speed, scrub actions, jump turns, change perspective and inspect exact health/mana/status changes.
-- Server-authoritative validation and randomness, optimistic version checks, serialized match updates, transactional rewards, private WebSocket invalidations, polling recovery, and Verbs event replay without rerolling.
+To try multiplayer locally, open two independent browser profiles. You can register new accounts or run `php artisan db:seed --class=DemoSeeder` locally to add `rowan` and `elara`, both with password `wondrous-demo`. The demo seeder refuses production and leaves existing accounts alone.
 
-## Account recovery
+Use your username to sign in. Your email is for account recovery. In local development Laravel writes reset messages to its private log when `MAIL_MAILER=log`. Configure mail delivery in production and keep reset links private.
 
-Sign in with your **username**, not email. The local demo recovery emails remain `rowan@wondrous.test` and `elara@wondrous.test`. Use Profile to change your portrait, display name, sign-in name or email. Changing the recovery email requires your current password.
+## Verify changes
 
-Forgot password uses Laravel's standard password broker, expiring tokens and reset notification. Local `MAIL_MAILER=log` writes reset messages to `storage/logs/laravel.log`; configure a mail provider for delivery in production. Never publish that log. Existing accounts are preserved and receive unique usernames during migration.
+Use the same PHP version in your shell. In Bash, `source bin/php-env` selects the project runtime.
 
-## Checks
-
-```bash
+```sh
 php artisan test
 npm run typecheck
+npm run test:js
 npm run build
+npx playwright install chromium webkit firefox
+npm run test:browser
 ```
 
-Tests cover engine rules, HTTP match lifecycle, auth/privacy, stale and rejected requests, economic idempotence, and replay from events after deleting snapshots. Browser QA notes and screenshots are in `docs/BROWSER-QA.md` and `output/playwright/` after verification. The test DB is isolated in-memory SQLite.
+The browser suite runs the compiled app against disposable databases. Stop the Vite development server before testing a production build so Laravel uses the manifest. See [browser verification](docs/BROWSER-QA.md) for the two-player and real-time configurations.
 
-## Deployment & design
+## Implementation
 
-- [Laravel Cloud setup](docs/LARAVEL-CLOUD.md)
-- [Architecture and MVP boundaries](docs/ARCHITECTURE.md)
-- [Complete game rules](docs/RULES.md)
-- [Generated artwork prompts](docs/asset-prompts.md)
+Laravel 13 runs the rules, saved events, account sessions and filtered match views. React 19, Inertia 2 and TypeScript render an illustrated board with keyboard, mouse and touch input. Reverb delivers private match updates with a polling fallback. The WebGL viewer loads only when requested in a replay.
 
-Initial balance requires playtesting; rating and collection ownership grant no permanent combat stats. The practice opponent uses a basic tactical search. No automated coaching, automatic matchmaking, live-game turn clock, spectators, chat, or payments in this MVP. Local name filtering is a baseline, not comprehensive contextual moderation.
-
-
-## Solo practice and safe updates
-
-Choose **Play against computer** in the arena to start a private practice game. Pick any six champions, test your formation, and fight under the normal combat rules. One practice game can remain open alongside multiplayer matches; use **Resume practice** to return. Practice has no timer or rewards and does not affect ratings or win/loss records. End practice to review the replay and try a new team.
-
-After future deployments, an **Update is ready** prompt offers **Refresh and resume** or **Later**. It preserves the current URL and saved board, waits for pending commands, and never retries an action automatically. Connection interruptions retain the last saved board while polling reconnects. See `docs/LARAVEL-CLOUD.md` for the session and backwards-compatibility requirements that keep this safe.
+[Architecture](docs/ARCHITECTURE.md) · [HTTP contract](docs/CONTRACT.md) · [Court art and generation prompts](docs/court-art.md) · [Laravel Cloud setup](docs/LARAVEL-CLOUD.md)

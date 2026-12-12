@@ -25,7 +25,12 @@ final class BoardCues
      */
     public static function forViewer(bool $reducedBoard, array $state, int $viewerId): array
     {
-        return self::visibility($reducedBoard, self::ownTurns($state, $viewerId));
+        $cues = self::visibility($reducedBoard, self::ownTurns($state, $viewerId));
+        if (($state['turn_player_id'] ?? null) === $viewerId && GameEngine::missed($state)) {
+            $cues['skill_strip'] = true;
+        }
+
+        return $cues;
     }
 
     /**

@@ -42,7 +42,7 @@ class PasswordResetController extends Controller
         });
 
         return $status === Password::PASSWORD_RESET
-            ? redirect('/')->with('message', 'Password reset. Sign in with your username and new password.')
+            ? redirect('/login')->with('message', 'Password reset. Sign in with your username and new password.')
             : back()->withErrors(['email' => __($status)]);
     }
 }

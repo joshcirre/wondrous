@@ -1,4 +1,6 @@
-# Verification notes
+# Historical verification notes
+
+For the current test commands and illustrated game journeys, see [the README](../README.md) and [browser verification](BROWSER-QA.md).
 
 ## Automated coverage
 

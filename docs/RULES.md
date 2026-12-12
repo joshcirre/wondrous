@@ -1,4 +1,12 @@
-# Wondrous rules (MVP)
+# Wondrous rules
+
+## The first match
+
+Guests start in a private guided battle. Signed-in players can choose the same opening or standard practice. Each side already has six champions in the guided battle. The computer tries three legal opening responses before using its tactical search. When a response is impossible it considers the actual position.
+
+Every player controls one champion on their own turn. The number at the top counts turns by both sides. On a guided board, each side normally unlocks specials on its fourth personal turn. A missed basic attack can unlock a follow-up earlier on that same turn. Standard practice and the ordinary multiplayer setup allow immediate specials unless the host chooses the gradual introduction.
+
+See [the board guide](board-cues.md) for the opening, symbols and shortcuts.
 
 ## Equal access and draft
 
@@ -10,7 +18,9 @@ Specialists drafted as loans are recorded as reward candidates. Match persistenc
 
 The board is 8 × 8. Host deploys in rows 6 and 7, guest in rows 0 and 1. Moving onto another friendly deployment tile swaps units. Ready locks that player's deployment. Both must ready before battle; host acts first.
 
-A player activates one living, unstunned, nonrecovering character per turn. That character can move once and attack OR cast once, in either order. Facing may be adjusted freely during that activation. End turn is explicit, and passing is always allowed. All units regain five mana at the end of their owner's turn, capped at maximum.
+The player activates one living champion free of stun and recovery. A move, facing change, attack or special commits that champion. Move once and take one combat action in either order. Facing may be adjusted during the activation. The player can pass, including after moving. In solo play a fully stunned or resting team automatically passes after a short notice. Multiplayer always requires a manual handoff. Each living champion regains five mana at the end of its owner’s turn, capped at maximum.
+
+In practice, a player can undo their own move before combat. Undo restores the original square, facing and prior activation. It cannot reverse a roll, special or opponent action. Multiplayer moves are final.
 
 Movement is orthogonal, measured by a shortest traversable path. Living units block movement; there is no jumping or diagonal movement. Defeated units do not block tiles. Attacks and skills measure Manhattan distance. Ranged attacks and spells arc over intervening units: this MVP does not use line of sight or terrain occlusion.
 
@@ -18,7 +28,7 @@ Movement is orthogonal, measured by a shortest traversable path. Living units bl
 
 Basic attacks roll server-side accuracy (1–100), then directional block. Frontal block uses the defender's full block chance, side attacks half (rounded down), and rear attacks zero. Diagonal relative positions use the dominant displacement axis; exact ties use the vertical axis. Armor subtracts from damage, with a minimum of one damage on a successful hit. Rolls and outcomes are written into the match log with owner-qualified names and plain-language chances ("Alice's Ashen Ranger: Hit, 90% chance."), retained for the most recent 80 messages; persistent events retain action history. The finished match also carries a server-owned deciding line (and a loss lesson for the defeated participant). Copy lives in LessonCatalog.
 
-Skills always hit valid targets and bypass block. Armor still applies unless the skill explicitly ignores armor. A skill costs mana and starts its individual cooldown even if its healing would exceed maximum health. Basic attacks consume the action and cause recovery even on miss or block. A unit can still complete its movement after attacking.
+Skills always hit valid targets and bypass block. Armor still applies unless the skill explicitly ignores armor. A skill costs mana and starts its individual cooldown even if its healing would exceed maximum health. A basic attack always causes recovery and can only be rolled once. A hit or block spends the combat action. A miss allows the same champion one special if its mana, cooldown and target permit. A move or facing change preserves the miss until handoff. The special pays the usual cost and sets its normal cooldown and recovery. Movement remains possible after combat if the champion has not already moved.
 
 Recovery and cooldown are separate. An attack or skill makes a unit skip its next owner turn. Arcane Lance skips the next two owner turns. Movement or facing alone does not cause recovery. Cooldowns indicate subsequent owner turns during which the skill cannot be used. Internally both are assigned one extra counter on activation, because counters tick at the end of the owner's current turn. Thus a freshly acting unit may show recovery 2; after ending that turn it shows 1, remains unavailable next owner turn, and becomes available the following owner turn.
 

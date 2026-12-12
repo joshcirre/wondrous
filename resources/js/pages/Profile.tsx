@@ -1,5 +1,5 @@
 import { Head, useForm, usePage } from "@inertiajs/react";
-import Shell, { Eyebrow } from "../components/Shell";
+import Shell from "../components/Shell";
 import type { Shared } from "../types";
 
 export default function Profile() {
@@ -22,8 +22,7 @@ export default function Profile() {
             <Head title="Commander profile" />
             <div className="page-heading">
                 <div>
-                    <Eyebrow>Your identity in the arena</Eyebrow>
-                    <h1>Behind the banner.</h1>
+                    <h1>Profile</h1>
                     <p className="muted">
                         Choose your champion portrait and manage your account.
                     </p>

@@ -140,6 +140,14 @@ export type State = {
     units: Unit[];
     ready: number[];
     active_unit_id: string | null;
+    last_action?: AttackEvent | (SkillEvent & { follow_up?: boolean });
+    previous_turn?: {
+        owner_id: number;
+        unit_id: string | null;
+        moved: boolean;
+        action: AttackEvent | SkillEvent | null;
+    };
+    move_origin?: { path: Tile[]; facing: Facing; active: string | null };
     moved: boolean;
     acted: boolean;
     winner_id: number | null;

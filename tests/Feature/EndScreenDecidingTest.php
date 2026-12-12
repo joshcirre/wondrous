@@ -99,7 +99,7 @@ class EndScreenDecidingTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Game')
-                ->where('game.state.deciding.text', 'Turn 3: their Iron Warden defeated your Sun Cleric, leaving them without healing.')
+                ->where('game.state.deciding.text', 'Turn 3: their Iron Warden defeated your Sun Cleric, leaving you without healing.')
                 ->where('game.state.deciding.lesson.rule', 'fallback'));
     }
 

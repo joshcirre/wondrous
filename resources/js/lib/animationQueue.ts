@@ -29,6 +29,12 @@ export function skillVfx(skill: string): SkillVfx {
     if (skill === "Piercing Shot") return { kind: "streak", color: "#edce91" };
     if (skill === "Shield Bash") return { kind: "ring", color: "#9aa4a8" };
     if (skill === "Mending Light") return { kind: "rise", color: "#8fd19e" };
+    if (skill === "Renewal" || skill === "Rally") return {kind: "rise", color: "#79fc94"};
+    if (skill === "Wildfire") return {kind: "glow", color: "#ff5b20"};
+    if (skill === "Winter Chains") return {kind: "ring", color: "#71ecff"};
+    if (skill === "Bastion") return {kind: "ring", color: "#ffd040"};
+    if (skill === "Backstab" || skill === "Pinning Thrust") return {kind: "streak", color: "#fff1a5"};
+    if (skill === "Soul Tithe") return {kind: "glow", color: "#76ffd3"};
     return { kind: "glow", color: "#b79cf2" };
 }
 
@@ -83,6 +89,7 @@ export function detectConfirmedSwap(
 export type UnitPose = {
     x: number;
     y: number;
+    hp?: number;
     lift: number;
     tip: number;
     sink: number;
@@ -218,10 +225,6 @@ function attackFloat(event: AttackEvent): Omit<FloatingResult, "id" | "unitId" |
     return { kind: "hit", title: "HIT", value: event.damage };
 }
 
-function healSkill(name: string): boolean {
-    return /mend|heal|light|bloom|mercy|ward/i.test(name);
-}
-
 export function createAnimationQueue(options: QueueOptions) {
     const now = options.now ?? (() => performance.now());
     let timeScale = options.timeScale ?? 1;
@@ -318,6 +321,7 @@ export function createAnimationQueue(options: QueueOptions) {
             poses[unit.id] = prior
                 ? { ...prior, x: unit.x, y: unit.y }
                 : poseAt(unit.x, unit.y);
+            poses[unit.id].hp = unit.hp;
             owners[unit.id] = unit.owner_id;
         }
     }
@@ -326,6 +330,11 @@ export function createAnimationQueue(options: QueueOptions) {
         spec: Omit<FloatingResult, "id" | "rise" | "opacity">,
         at: number,
     ) {
+        // Follow impacts in order, including casts and burn in the same reply.
+        const pose = poses[spec.unitId];
+        if (pose?.hp !== undefined && spec.value !== undefined) {
+            pose.hp = Math.max(0, pose.hp + (spec.kind === "heal" ? spec.value : -spec.value));
+        }
         floats.push({
             ...spec,
             id: `float-${++floatSeq}`,
@@ -832,16 +841,17 @@ export function createAnimationQueue(options: QueueOptions) {
     }
 
     function spawnSkillFloats(event: SkillEvent) {
-        const heal = healSkill(event.skill);
-        for (const targetId of event.target_ids) {
+        const targets = event.skill === "Soul Tithe" ? [...event.target_ids, event.unit_id] : event.target_ids;
+        for (const targetId of targets) {
+            const heal = event.unit_id === targetId || ["Mending Light", "Rally", "Renewal", "Bastion"].includes(event.skill);
             const amount = event.amounts[targetId];
-            if (amount === undefined) continue;
+            if (!amount && event.skill !== "Bastion" && event.skill !== "Renewal") continue;
             const tile = tileOf(targetId);
             spawnFloat(
                 {
                     kind: heal ? "heal" : "hit",
-                    title: heal ? event.skill : "HIT",
-                    value: amount,
+                    title: !amount ? (event.skill === "Bastion" ? "Ward" : "Cleansed") : heal ? event.skill : "HIT",
+                    value: amount || undefined,
                     unitId: targetId,
                     x: tile.x,
                     y: tile.y,

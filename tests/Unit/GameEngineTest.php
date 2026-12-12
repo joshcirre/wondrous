@@ -307,6 +307,87 @@ class GameEngineTest extends TestCase
         $s = $this->engine()->apply($s, 1, 'skill', ['unit_id' => '1-revenant', 'target_id' => '2-warden']);
         self::assertSame(102, $s['units'][0]['hp']);
         self::assertSame(0, $s['units'][1]['hp']);
+        self::assertSame(['skill', 'death', 'game_over'], array_column($s['events'], 'type'));
+        self::assertSame(['2-warden' => 2, '1-revenant' => 2], $s['events'][0]['amounts']);
+    }
+
+    public function test_a_block_is_final_even_after_facing_and_movement(): void
+    {
+        $e = $this->engine();
+        $ranger = ['unit_id' => '1-ranger', 'target_id' => '2-warden'];
+        $s = $e->apply($this->duel('ranger'), 1, 'attack', $ranger);
+        self::assertSame('block', $s['last_action']['outcome']);
+        $s = $e->apply($s, 1, 'face', $ranger + ['facing' => 'east']);
+        $s = $e->apply($s, 1, 'move', $ranger + ['x' => 4, 'y' => 4]);
+        $options = $e->options($s, 1)['units']['1-ranger'];
+        self::assertFalse($options['skill']['usable']);
+        self::assertEmpty($options['attack']);
+        $this->expectException(GameRuleException::class);
+        $e->apply($s, 1, 'skill', $ranger);
+    }
+
+    public function test_a_miss_followed_by_a_move_can_still_be_converted_once(): void
+    {
+        $e = new GameEngine(fn ($min, $max) => $max);
+        $ranger = ['unit_id' => '1-ranger', 'target_id' => '2-warden'];
+        $s = $this->duel('ranger');
+        $s['mode'] = 'practice';
+        $s = $e->apply($s, 1, 'attack', $ranger);
+        $s = $e->apply($s, 1, 'move', $ranger + ['x' => 4, 'y' => 4]);
+        self::assertArrayNotHasKey('move_origin', $s);
+        self::assertTrue(GameEngine::missed($s));
+        self::assertTrue($e->options($s, 1)['units']['1-ranger']['skill']['usable']);
+        $s = $e->apply($s, 1, 'skill', $ranger);
+        self::assertSame(96, $s['units'][1]['hp']);
+        self::assertSame(27, $s['units'][0]['mana']);
+        self::assertFalse(GameEngine::missed($s));
+        self::assertFalse($e->options($s, 1)['units']['1-ranger']['skill']['usable']);
+        $s = $e->apply($s, 1, 'end_turn');
+        self::assertSame(1, $s['units'][0]['recovery']);
+        self::assertSame(2, $s['units'][0]['cooldown']);
+        self::assertSame(32, $s['units'][0]['mana']);
+        self::assertArrayNotHasKey('last_action', $s);
+    }
+
+    public function test_a_miss_never_waives_the_special_cost_or_cooldown(): void
+    {
+        $e = new GameEngine(fn ($min, $max) => $max);
+        $knight = ['unit_id' => '1-knight', 'target_id' => '2-warden'];
+        foreach (['mana' => 19, 'cooldown' => 1] as $key => $value) {
+            $s = $this->duel('knight');
+            $s['units'][0][$key] = $value;
+            $s = $e->apply($s, 1, 'attack', $knight);
+            self::assertTrue(GameEngine::missed($s));
+            $legal = $e->options($s, 1)['units']['1-knight'];
+            self::assertFalse($legal['skill']['usable']);
+            self::assertEmpty($legal['attack']);
+            try {
+                $e->apply($s, 1, 'skill', $knight);
+                self::fail("A special ignored $key.");
+            } catch (GameRuleException $error) {
+                self::assertStringContainsString($key, $error->getMessage());
+            }
+        }
+    }
+
+    public function test_multiplayer_cannot_take_a_move_back(): void
+    {
+        $s = $this->duel('knight');
+        $s['mode'] = 'multiplayer';
+        $e = $this->engine();
+        $s = $e->apply($s, 1, 'move', ['unit_id' => '1-knight', 'x' => 4, 'y' => 4]);
+        self::assertArrayNotHasKey('move_origin', $s);
+        $this->expectException(GameRuleException::class);
+        $e->apply($s, 1, 'undo_move', ['unit_id' => '1-knight']);
+    }
+
+    public function test_drain_reports_only_the_health_that_was_restored(): void
+    {
+        $s = $this->duel('revenant');
+        $s['units'][0]['hp'] = 103;
+        $s = $this->engine()->apply($s, 1, 'skill', ['unit_id' => '1-revenant', 'target_id' => '2-warden']);
+        self::assertSame(105, $s['units'][0]['hp']);
+        self::assertSame(['2-warden' => 31, '1-revenant' => 2], $s['events'][0]['amounts']);
     }
 
     public function test_every_later_preference_gets_an_extra_draw_ticket_without_duplicates(): void

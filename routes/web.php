@@ -13,7 +13,11 @@ use Inertia\Inertia;
 Route::get('/release', fn (ReleaseVersion $release) => response()->json(['version' => $release->current()])->header('Cache-Control', 'no-store, private'));
 
 Route::get('/', [GameController::class, 'lobby'])->name('home');
-Route::get('/login', fn () => redirect('/'))->name('login');
+Route::get('/login', fn () => Inertia::render('Auth'))->middleware('guest')->name('login');
+Route::middleware(['guest', 'throttle:90,1,practice'])->group(function () {
+    Route::get('/practice/state', [GameController::class, 'practiceState']);
+    Route::post('/practice/actions', [GameController::class, 'practiceAction']);
+});
 Route::middleware(['guest', 'throttle:10,1,auth'])->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);

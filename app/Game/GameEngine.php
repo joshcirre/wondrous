@@ -2,6 +2,8 @@
 
 namespace App\Game;
 
+use App\Game\Scenarios\FirstMatch;
+
 final class GameEngine
 {
     private $random;
@@ -126,14 +128,30 @@ final class GameEngine
 
             return $s;
         }
-        $this->require(in_array($type, ['move', 'attack', 'skill', 'face'], true), 'Unknown action.');
+        $this->require(in_array($type, ['move', 'attack', 'skill', 'face', 'undo_move'], true), 'Unknown action.');
+        if ($type === 'skill' && (($s['reduced_board'] ?? false) || ($s['scenario'] ?? null) === FirstMatch::KEY)) {
+            $this->require(BoardCues::forViewer(true, $s, $actorId)['skill_strip'], 'Skills unlock on your fourth turn.');
+        }
         $i = $this->unit($s, $payload['unit_id'] ?? null, $actorId);
         $u = $s['units'][$i];
         $c = CharacterCatalog::get($u['character_id']);
         $this->require($u['recovery'] === 0 || $s['active_unit_id'] === $u['id'], 'This character is recovering.');
         $this->require(($u['statuses']['stun'] ?? 0) === 0, 'This character is stunned.');
         $this->require($s['active_unit_id'] === null || $s['active_unit_id'] === $u['id'], 'Only one character can activate per turn.');
-        if ($type === 'face') {
+        if ($type === 'undo_move') {
+            $origin = $s['move_origin'] ?? null;
+            $this->require(($s['mode'] ?? null) === 'practice' && $origin && $s['moved'] && ! $s['acted'], 'This move cannot be undone.');
+            $s['units'][$i]['x'] = $origin['path'][0][0];
+            $s['units'][$i]['y'] = $origin['path'][0][1];
+            $s['units'][$i]['facing'] = $origin['facing'];
+            $s['active_unit_id'] = $origin['active'];
+            $s['moved'] = false;
+            unset($s['move_origin']);
+            $this->emit($s, 'move', ['unit_id' => $u['id'], 'owner_id' => $actorId, 'from' => [$u['x'], $u['y']], 'to' => $origin['path'][0], 'path' => array_reverse($origin['path'])]);
+            $this->log($s, Chronicle::unitName($s, $u).' took back the move.');
+
+            return $s;
+        } elseif ($type === 'face') {
             $f = $payload['facing'] ?? null;
             $this->require(in_array($f, ['north', 'east', 'south', 'west'], true), 'Invalid facing.');
             $from = $s['units'][$i]['facing'];
@@ -146,6 +164,9 @@ final class GameEngine
             $this->require($this->reachable($s, $u, $x, $y, $c['move']), 'Destination is blocked or beyond movement range.');
             $from = [$u['x'], $u['y']];
             $path = $this->path($s, $u, $x, $y, $c['move']) ?? [$from, [$x, $y]];
+            if (($s['mode'] ?? null) === 'practice' && ! $s['acted'] && $actorId === $s['host_id']) {
+                $s['move_origin'] = ['path' => $path, 'facing' => $u['facing'], 'active' => $s['active_unit_id']];
+            }
             $s['units'][$i]['facing'] = $this->direction($x - $u['x'], $y - $u['y']);
             $s['units'][$i]['x'] = $x;
             $s['units'][$i]['y'] = $y;
@@ -153,8 +174,8 @@ final class GameEngine
             $this->log($s, Chronicle::fill(Chronicle::MOVED, ['name' => Chronicle::unitName($s, $u)]));
             $this->emit($s, 'move', ['unit_id' => $u['id'], 'owner_id' => $u['owner_id'], 'from' => $from, 'to' => [$x, $y], 'path' => $path]);
         } else {
-            $this->require(! $s['acted'], 'You already attacked or cast this turn.');
             $skill = $type === 'skill';
+            $this->require(! $s['acted'] || ($skill && self::missed($s)), 'You already attacked or cast this turn.');
             $targetType = $skill ? $c['skill']['target'] : 'enemy';
             $j = $this->unit($s, $targetType === 'self' ? $u['id'] : ($payload['target_id'] ?? null));
             $t = $s['units'][$j];
@@ -169,6 +190,16 @@ final class GameEngine
             } else {
                 $this->damage($s, $i, $j, $c['attack'], false, true);
             }
+            unset($s['move_origin']);
+            // Facing and movement replace events, but the outcome is relevant until handoff.
+            foreach ($s['events'] as $event) {
+                if ($event['type'] === $type) {
+                    if ($skill && self::missed($s)) {
+                        $event['follow_up'] = true;
+                    }
+                    $s['last_action'] = $event;
+                }
+            }
             $s['acted'] = true;
             $s['units'][$i]['recovery'] = ($skill && $c['id'] === 'arcanist' ? 2 : 1) + 1;
             $this->checkWinner($s);
@@ -176,6 +207,12 @@ final class GameEngine
         $s['active_unit_id'] = $u['id'];
 
         return $s;
+    }
+
+    public static function missed(array $s): bool
+    {
+        return ($s['last_action']['type'] ?? null) === 'attack'
+            && ($s['last_action']['outcome'] ?? null) === 'miss';
     }
 
     /** Legal battle actions for the turn player, dry-run through apply() so the engine stays the only rules source. */
@@ -205,6 +242,7 @@ final class GameEngine
             'skill' => $c['skill']['name'],
         ]));
         $s['casting_skill'] = $c['skill']['name'];
+        $eventIndex = count($s['events']);
         $amount = $this->skillAmount($s, $i, $j);
         $targetIds = [];
         $amounts = [];
@@ -259,10 +297,13 @@ final class GameEngine
                     }
                 }
                 if ($id === 'revenant') {
+                    $before = $s['units'][$i]['hp'];
                     $this->heal($s, $i, $dealt);
-                    $amounts[$s['units'][$i]['id']] = $dealt;
+                    $amounts[$s['units'][$i]['id']] = $s['units'][$i]['hp'] - $before;
                 }
         }
+        // The cast always plays before any defeat it causes.
+        $consequences = array_splice($s['events'], $eventIndex);
         $this->emit($s, 'skill', [
             'unit_id' => $s['units'][$i]['id'],
             'owner_id' => $s['units'][$i]['owner_id'],
@@ -271,6 +312,7 @@ final class GameEngine
             'amounts' => $amounts,
             'statuses' => $statuses,
         ]);
+        array_push($s['events'], ...$consequences);
         unset($s['casting_skill']);
     }
 
@@ -358,6 +400,14 @@ final class GameEngine
 
     private function endTurn(array &$s, int $actorId): void
     {
+        // The opponent can return hours later in correspondence play. Preserve the
+        // last public decision even when its animation has already finished.
+        $s['previous_turn'] = [
+            'owner_id' => $actorId,
+            'unit_id' => $s['active_unit_id'],
+            'moved' => $s['moved'],
+            'action' => $s['last_action'] ?? null,
+        ];
         // Counters tick at the END of their owner's turn. Recovery is assigned +1
         // to include the current activation; hostile statuses retain their full next turn.
         foreach ($s['units'] as $i => $u) {
@@ -398,6 +448,7 @@ final class GameEngine
         $s['active_unit_id'] = null;
         $s['moved'] = false;
         $s['acted'] = false;
+        unset($s['last_action'], $s['move_origin']);
     }
 
     private function checkWinner(array &$s): void
@@ -409,9 +460,9 @@ final class GameEngine
                 $s['winner_id'] = $this->opponent($s, $p['id']);
                 $s['turn_player_id'] = null;
                 $s['finish_reason'] = 'elimination';
-                $this->log($s, Chronicle::fill(Chronicle::ELIMINATION, [
-                    'name' => Chronicle::playerName($s, $s['winner_id']),
-                ]));
+                $winner = Chronicle::playerName($s, $s['winner_id']);
+                $this->log($s, $winner === 'You' ? 'You win by elimination.' :
+                    Chronicle::fill(Chronicle::ELIMINATION, ['name' => $winner]));
                 $s['deciding'] = DecidingMoment::resolve($s);
                 $this->emit($s, 'game_over', ['winner_id' => $s['winner_id']]);
 

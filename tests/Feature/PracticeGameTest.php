@@ -43,7 +43,10 @@ class PracticeGameTest extends TestCase
         self::assertSame(Game::where('phase', '!=', 'finished')->count(), 2);
         $this->getJson('/games/'.$game->code.'/state')->assertOk()->assertJsonPath('game.mode', 'practice');
         $outsider = User::factory()->create();
-        $this->actingAs($outsider)->get('/games/'.$game->code)->assertForbidden();
+        $this->withoutVite();
+        $this->actingAs($outsider)->get('/games/'.$game->code)->assertForbidden()->assertDontSee('Practice strategy');
+        $this->getJson('/games/'.$game->code)->assertForbidden();
+        $this->get('/games/nocode')->assertNotFound();
         $this->getJson('/games/'.$game->code.'/state')->assertForbidden();
         $this->postJson('/games/'.$game->code.'/actions', ['type' => 'join', 'version' => $game->version])->assertForbidden();
         $this->postJson('/games/'.$game->code.'/actions', ['type' => 'end_turn', 'version' => $game->version])->assertForbidden();

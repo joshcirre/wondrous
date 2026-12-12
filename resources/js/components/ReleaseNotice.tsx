@@ -89,8 +89,8 @@ export default function ReleaseNotice({
                 {!deferred && (
                     <p>
                         {reason === "session"
-                            ? "Your saved game is safe. Refresh to reconnect; you may need to sign in again."
-                            : "Refresh when you’re ready. You’ll return to this page with your saved game intact."}
+                            ? "Refresh to reconnect. You may need to sign in again."
+                            : "Refresh when you’re ready to return to this page."}
                     </p>
                 )}
             </div>
