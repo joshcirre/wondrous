@@ -29,7 +29,13 @@ final class CharacterCatalog
         $out = [];
         foreach ($rows as $r) {
             [$id,$name,$title,$role,$standard,$color,$hp,$mana,$attack,$armor,$move,$range,$accuracy,$block,$skill,$desc,$cost,$cooldown,$skillRange,$target,$passive] = $r;
-            $out[$id] = compact('id', 'name', 'title', 'role', 'standard', 'color', 'hp', 'mana', 'attack', 'armor', 'move', 'range', 'accuracy', 'block', 'passive') + ['description' => $title.'. '.$passive, 'skill' => ['name' => $skill, 'description' => $desc, 'cost' => $cost, 'cooldown' => $cooldown, 'range' => $skillRange, 'target' => $target]];
+            $out[$id] = compact('id', 'name', 'title', 'role', 'standard', 'color', 'hp', 'mana', 'attack', 'armor', 'move', 'range', 'accuracy', 'block', 'passive') + [
+                'description' => $title.'. '.$passive,
+                'skill' => [
+                    'name' => $skill, 'description' => $desc, 'cost' => $cost, 'cooldown' => $cooldown,
+                    'range' => $skillRange, 'target' => $target, 'recovery' => $id === 'arcanist' ? 2 : 1,
+                ],
+            ];
         }
 
         return $catalog = $out;

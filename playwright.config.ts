@@ -8,7 +8,7 @@ export default defineConfig({
     workers: 1,
     reporter: "list",
     use: { baseURL, trace: "retain-on-failure", screenshot: "only-on-failure" },
-    webServer: ["hit", "miss"].map((roll, i) => ({
+    webServer: ["hit", "miss", "block"].map((roll, i) => ({
         command: "bash tests/browser/serve.sh " + (18121 + i) + " " + roll,
         url: "http://127.0.0.1:" + (18121 + i) + "/up",
         reuseExistingServer: false,

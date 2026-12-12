@@ -4,6 +4,7 @@ import Shell from "../components/Shell";
 import { Emblem, art } from "../court/Art";
 import { Help } from "../court/Panels";
 import { roles } from "../court/Orders";
+import { restLabel } from "../court/turn";
 import type { Shared } from "../types";
 
 export default function Guide() {
@@ -27,6 +28,11 @@ export default function Guide() {
                             Your shield blocks best from the front, half as often from the sides and
                             never from behind. The target percentage accounts for both accuracy and
                             blocking. Armor reduces damage to a minimum of 1.
+                        </p>
+                        <p>
+                            Blocking turns you toward the attacker. Each front or side hit that gets
+                            through adds 5 points to front block, up to +10 until your next block.
+                            Misses, rear hits and specials leave the bonus alone.
                         </p>
                     </details>
                     <details>
@@ -124,7 +130,7 @@ export default function Guide() {
                             <small>
                                 {c.skill.cost} mana ·{" "}
                                 {c.skill.range ? "Range " + c.skill.range : "All allies"} ·{" "}
-                                {c.skill.cooldown} turns to recharge
+                                {restLabel(c)} · {c.skill.cooldown} turns to recharge
                             </small>
                         </div>
                     </div>

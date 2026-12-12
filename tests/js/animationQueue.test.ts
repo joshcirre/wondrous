@@ -229,6 +229,38 @@ describe("createAnimationQueue", () => {
         assert.equal(ranger.lungeZ, 0);
     });
 
+    it("turns a blocking defender only when the strike arrives, then keeps that pose", () => {
+        const target = { ...units[2], facing: "east" as const };
+        const event = attackEvent({ outcome: "block", side: "side", damage: 0, target_facing: "south" });
+        for (const [y, contact] of [[5, TIMING.meleeLungeMs], [7, TIMING.projectileMs]]) {
+            const { q, time } = queue();
+            q.pushEvents([event], { units: [{ ...units[0], y, facing: "west" }, target] });
+            const before = q.advance(time.add(contact - 1));
+            assert.equal(before.poses[target.id].facing, "east");
+            assert.equal(before.floats.length, 0);
+            const impact = q.advance(time.add(1));
+            assert.equal(impact.poses[target.id].facing, "south");
+            assert.equal(impact.floats[0].title, "Blocked");
+            const after = q.advance(time.add(600));
+            assert.equal(after.poses[target.id].facing, "south");
+            assert.equal(after.poses[units[0].id].facing, "west");
+            assert.equal(after.floats.length, 1);
+        }
+    });
+
+    it("resolves blocks when motion is skipped and respects older recordings", () => {
+        const target = { ...units[2], facing: "east" as const };
+        const context = { units: [units[0], target] };
+        for (const options of [{ reducedMotion: true }, { watchdogMs: 50 }]) {
+            for (const target_facing of ["south", undefined] as const) {
+                const { q, time } = queue(options);
+                q.pushEvents([attackEvent({ outcome: "block", damage: 0, target_facing })], context);
+                const view = q.advance(time.add(100));
+                assert.equal(view.poses[target.id].facing, target_facing ?? "east");
+            }
+        }
+    });
+
     it("preserves guard for a restored move, old frames, reduced motion and skipped beats", () => {
         const { q } = queue({ reducedMotion: true });
         q.pushEvents([moveEvent({ facing: "south" }), attackEvent()], { units });

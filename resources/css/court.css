@@ -774,6 +774,10 @@
     stroke: #a2ea87;
     stroke-width: 1.2px;
 }
+.order.undo svg {
+    color: #c2def7;
+    stroke: currentColor;
+}
 .order-medal .miss-mark {
     color: #ffb171;
     stroke: currentColor;
@@ -1803,6 +1807,244 @@
     }
     .rival-count {
         padding: 3px 10px 3px 22px;
+    }
+}
+
+/* The painted frame can bleed past the screen. At 1.024 the inside grid is square.
+   Reserve the same height for every step so the board stays still after a tap. */
+@media (orientation: portrait) and (max-width: 599px) {
+    .court.in-match {
+        --head: clamp(58px, 8.7dvh, 78px);
+        --hero: clamp(57px, 15.5vw, 71px);
+        --panel: min(94vw, 510px);
+        --gap: clamp(6px, 1dvh, 12px);
+        --tray: calc(var(--hero) + 188px + env(safe-area-inset-bottom));
+        --board: min(116vw, max(253px, (100dvh - var(--head) - var(--tray)) * 1.095));
+
+        & .match-top {
+            align-items: center;
+            justify-content: center;
+            padding: 0 3vw;
+        }
+        & .match-tools {
+            width: 100%;
+            justify-content: space-between;
+        }
+        & .match-top .wordmark,
+        & .sound-switch,
+        & .count-wing span,
+        & .finish-turn svg,
+        & .formation-sheet:not(.waiting) :is(h2, .emblem, .gold-stud) {
+            display: none;
+        }
+        & .match-ribbon-group {
+            top: 50%;
+            bottom: auto;
+            transform: translate(-50%, -46%);
+        }
+        & .ribbon {
+            height: min(var(--head), 66px);
+            width: clamp(126px, 41vw, 186px);
+        }
+        & .count-wing {
+            padding: 4px 24px;
+        }
+        & .count-wing .emblem {
+            width: 29px;
+            height: 29px;
+        }
+        & .match-ribbon-group .deadline {
+            bottom: -15px;
+        }
+        & .ribbon strong {
+            font-size: clamp(16px, 4.8vw, 21px);
+        }
+        & .play-space {
+            padding-bottom: 0;
+        }
+        &:has(.deadline) {
+            --head: 94px;
+        }
+        & .war-table {
+            aspect-ratio: 1.024;
+            margin-block: calc(var(--board) * -0.031);
+        }
+        & .orders {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) max-content;
+            align-items: center;
+            gap: 16px 12px;
+            min-height: 0;
+            padding-bottom: max(12px, env(safe-area-inset-bottom));
+        }
+        & .orders > .gilt {
+            grid-column: 1 / -1;
+            min-width: 0;
+        }
+        /* A short recap leaves the board as the one place to choose a champion. */
+        & .formation-sheet:not(.waiting) {
+            display: block;
+            width: fit-content;
+            max-width: 100%;
+            justify-self: center;
+            margin-top: 12px;
+            border-width: 1px;
+            border-radius: 13px;
+            padding: 10px 15px;
+            box-shadow: 0 2px 0 2px #27161b;
+            text-align: center;
+        }
+        & .formation-sheet:not(.waiting) p {
+            font-size: clamp(13px, 3.6vw, 16px);
+        }
+        & .instruction.choose {
+            min-height: 64px;
+        }
+        & .hero-sheet {
+            padding: 5px 7px 8px;
+        }
+        & .hero-title {
+            padding-top: 0;
+        }
+        & .hero-title h1 {
+            font-size: clamp(18px, 4.85vw, 22px);
+        }
+        & .hero-title p {
+            font-size: clamp(11px, 3.15vw, 14px);
+            margin-top: 1px;
+        }
+        & .hero-sheet .resources {
+            grid-template-columns: 1fr 1fr;
+            gap: 23px;
+            left: calc(var(--hero) + 34px);
+            right: 14px;
+        }
+        & .hero-sheet .gauge span {
+            font-size: 11px;
+        }
+        & .hero-sheet .action-slots {
+            padding: 8px 0 1px;
+        }
+        & .order {
+            min-height: 44px;
+            padding-block: 3px;
+        }
+        & .instruction {
+            min-width: 0;
+            min-height: 58px;
+            gap: 8px;
+            padding: 6px 10px;
+        }
+        & .instruction .emblem {
+            width: 32px;
+            height: 32px;
+        }
+        & .orders:has(.round-key) .instruction .emblem {
+            display: none;
+        }
+        & .instruction h2 {
+            font-size: clamp(17px, 4.6vw, 21px);
+        }
+        & .instruction p {
+            font-size: clamp(12px, 3.34vw, 15px);
+            margin-top: 1px;
+        }
+        & .end-row {
+            gap: 10px;
+        }
+        & .finish-turn {
+            flex: none;
+            min-height: 56px;
+            padding: 5px 12px 7px;
+            font-size: clamp(17px, 4.5vw, 20px);
+        }
+        & .end-row .round-key + .finish-turn {
+            font-size: 17px;
+            padding-inline: 9px;
+        }
+    }
+}
+@media (orientation: portrait) and (max-width: 380px) {
+    .court.in-match {
+        & .instruction .emblem,
+        & .count-wing .emblem {
+            display: none;
+        }
+        & .count-wing {
+            padding: 4px 12px;
+        }
+        & .own-count {
+            margin-right: -10px;
+        }
+        & .rival-count {
+            margin-left: -10px;
+        }
+        & .orders {
+            gap: 14px 9px;
+        }
+        & .orders:has(.round-key) .instruction {
+            padding: 5px 8px;
+        }
+        & .orders:has(.round-key) .instruction h2 {
+            font-size: 16px;
+        }
+        & .end-row .round-key + .finish-turn {
+            width: 58px;
+            padding-inline: 5px;
+        }
+    }
+}
+@media (max-aspect-ratio: 12/25) and (min-height: 760px) and (max-width: 599px) {
+    .court.in-match {
+        --head: 132px;
+        --tray: calc(var(--hero) + 202px + env(safe-area-inset-bottom));
+        --hero: clamp(66px, 9dvh, 80px);
+        --gap: 14px;
+        &:has(.deadline) {
+            --head: 152px;
+        }
+        &:has(.deadline) .match-ribbon-group {
+            bottom: 22px;
+        }
+        & .match-top {
+            align-items: start;
+            justify-content: space-between;
+            padding-top: 10px;
+        }
+        & .match-top .wordmark {
+            display: block;
+            width: min(44vw, 186px);
+        }
+        & .match-tools {
+            width: auto;
+        }
+        & .sound-switch {
+            display: inline-flex;
+        }
+        & .match-ribbon-group {
+            top: auto;
+            bottom: 1px;
+            transform: translateX(-50%);
+        }
+        & .ribbon {
+            width: min(51vw, 220px);
+        }
+        & .hero-title h1 {
+            font-size: clamp(18px, 5.7vw, 23px);
+        }
+        & .hero-title p {
+            font-size: clamp(11px, 3.4vw, 14px);
+            margin-top: 3px;
+        }
+        & .hero-sheet .gauge {
+            height: 16px;
+        }
+        & .hero-sheet .gauge span {
+            font-size: 12px;
+        }
+        & .orders {
+            gap: 20px 12px;
+        }
     }
 }
 

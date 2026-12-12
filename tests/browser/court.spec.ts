@@ -34,6 +34,8 @@ async function fitsScreen(page: Page) {
 const compactSizes = [
     [320, 568],
     [360, 640],
+    [390, 706],
+    [440, 795],
     [480, 700],
     [600, 750],
     [640, 620],
@@ -121,6 +123,50 @@ test("the board and primary action are visible at phone, tablet and desktop size
         });
     }
 });
+test("a side block turns the actual piece and preserves the larger phone grid", async ({ page }) => {
+    await page.setViewportSize({ width: 440, height: 795 });
+    await page.goto("http://127.0.0.1:18123/");
+    await ready(page, "move");
+    await fitsScreen(page);
+    const grid = page.locator(".fields");
+    const board = (await grid.boundingBox())!;
+    expect(board.width).toBeGreaterThan(396);
+    expect(Math.abs(board.width - board.height)).toBeLessThan(2);
+    expect(board.x).toBeGreaterThan(0);
+    expect(board.x + board.width).toBeLessThan(440);
+    const warden = page.locator('[data-unit="-1-warden"] .figurine');
+    await expect(warden).toHaveAttribute("data-facing", "north");
+    await tile(page, "E5").click();
+    await ready(page, "attack");
+    await expect(page.locator(".instruction")).toContainText("76% hit");
+    await expect(page.locator(".order.undo")).toBeEnabled();
+    expect(await grid.boundingBox()).toEqual(board);
+    await tile(page, "D5").click();
+    await ready(page, "end");
+    await expect(warden).toHaveAttribute("data-facing", "east");
+    await expect(page.locator(".instruction")).toContainText("They turned to face you");
+    await expect(page.locator(".order.skill")).toHaveCount(0);
+    expect(await grid.boundingBox()).toEqual(board);
+    await fitsScreen(page);
+    await page.reload();
+    await ready(page, "end");
+    await expect(warden).toHaveAttribute("data-facing", "east");
+    await expect(tile(page, "D5")).toHaveAccessibleName(/130 HP, facing east/);
+});
+test("a hit builds guard and inspection shows current front and side odds", async ({ page }) => {
+    await page.goto("/");
+    await ready(page, "move");
+    await tile(page, "E5").click();
+    await ready(page, "attack");
+    await tile(page, "D5").click();
+    await ready(page, "end");
+    await expect(page.locator(".instruction")).toContainText("Their front block is now 45%.");
+    await tile(page, "D5").click();
+    const inspection = page.getByRole("dialog");
+    await expect(inspection).toContainText("Facing north");
+    await expect(inspection).toContainText("45% front block · 22% side");
+    await expect(inspection).toContainText("+5 front until next block");
+});
 test("play directly from the glade through all four guided turns", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -166,6 +212,7 @@ test("play directly from the glade through all four guided turns", async ({ page
     await page.locator(".recommended").click();
     await ready(page, "skill");
     await expect(page.locator(".instruction")).toContainText("Arcane Lance");
+    await expect(page.locator(".instruction")).toContainText("Rest 2 turns");
     await page.locator(".square.target").first().click();
     await ready(page, "end");
     await expect(guards(page)).toBeVisible();
@@ -175,6 +222,11 @@ test("play directly from the glade through all four guided turns", async ({ page
     await page.getByTestId("end-turn").click();
     await ready(page, "choose");
     await expect(page.locator(".square.selectable").first()).toBeVisible();
+    await fitsScreen(page);
+    const bounds = await page.locator(".fields").boundingBox();
+    await page.locator(".square.selectable").first().click();
+    await expect(page.locator(".hero-sheet")).toBeVisible();
+    expect(await page.locator(".fields").boundingBox()).toEqual(bounds);
     expect(errors).toEqual([]);
 });
 test("a genuine miss offers a paid special on the same piece, including on touch", async ({
@@ -191,6 +243,7 @@ test("a genuine miss offers a paid special on the same piece, including on touch
     await ready(page, "skill");
     await fitsScreen(page);
     await expect(page.locator(".instruction")).toContainText("Miss! Try Shield Bash");
+    await expect(page.locator(".instruction")).toContainText("Rest 1 turn");
     await expect(guards(page)).toHaveCount(0);
     await expect(page.locator(".order.attack .miss-mark")).toBeVisible();
     await expect(page.locator(".order.attack")).toBeDisabled();

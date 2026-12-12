@@ -97,6 +97,26 @@ class GuestPracticeTest extends TestCase
         self::assertSame('east', collect($fresh['state']['units'])->firstWhere('id', '1-knight')['facing']);
     }
 
+    public function test_a_side_block_changes_the_saved_direction_without_unlocking_a_follow_up(): void
+    {
+        $this->app->instance(GameEngine::class, new GameEngine(fn ($min, $max) => $min));
+        $opening = $this->getJson('/practice/state')->assertOk()->json('game');
+        $knight = ['unit_id' => '1-knight'];
+        $moved = $this->play($opening, 'move', $knight + ['x' => 4, 'y' => 3])->assertOk()->json('game');
+        $option = $moved['options']['units']['1-knight']['attack'][0];
+        self::assertSame('side', $option['block_side']);
+        self::assertSame(20, $option['block_chance']);
+        self::assertSame(76, $option['land_chance']);
+        $strike = $knight + ['target_id' => '-1-warden'];
+        $blocked = $this->play($moved, 'attack', $strike)->assertOk()->json('game');
+        self::assertSame('block', $blocked['state']['last_action']['outcome']);
+        self::assertSame('east', $blocked['state']['events'][0]['target_facing']);
+        self::assertFalse($blocked['options']['cues']['skill_strip']);
+        $this->play($blocked, 'skill', $strike)->assertUnprocessable();
+        $saved = $this->getJson('/practice/state')->assertOk()->json('game');
+        self::assertSame('east', collect($saved['state']['units'])->firstWhere('id', '-1-warden')['facing']);
+    }
+
     public function test_miss_offers_a_single_guaranteed_special_even_during_the_first_lesson(): void
     {
         $this->app->instance(GameEngine::class, new GameEngine(fn ($min, $max) => $max));

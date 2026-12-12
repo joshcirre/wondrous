@@ -52,15 +52,11 @@ export function healingHelps(c: Character, u: Unit) {
 function isBehind(tile: Square, foe: Unit) {
     const dx = tile.x - foe.x,
         dy = tile.y - foe.y;
-    return (
-        distance(tile, foe) === 1 && { north: dy, south: -dy, east: -dx, west: dx }[foe.facing] === 1
-    );
+    return distance(tile, foe) === 1 && { north: dy, south: -dy, east: -dx, west: dx }[foe.facing] === 1;
 }
 
 export function reachableFrom(move: Square, champion: Character, enemies: Unit[], special: boolean) {
-    return enemies.filter(
-        (u) => distance(move, u) <= (special ? champion.skill.range : champion.range),
-    );
+    return enemies.filter((u) => distance(move, u) <= (special ? champion.skill.range : champion.range));
 }
 
 export function getTurn(
@@ -245,7 +241,9 @@ export function recap(game: Game, catalog: Catalog, viewer: number) {
     if (!target) return;
     if (event.outcome === "miss") return name + " missed your " + shortName(target) + ".";
     if (event.outcome === "block")
-        return "Your " + shortName(target) + " blocked their " + shortName(actor) + ".";
+        return "Your " + shortName(target) +
+            (event.side === "side" && event.target_facing ? " turned to block their " : " blocked their ") +
+            shortName(actor) + ".";
     return name + " hit your " + shortName(target) + " for " + event.damage + ".";
 }
 
@@ -255,6 +253,15 @@ export function badge(target: Target, unit: Unit) {
     if (target.effect === "ward") return "+" + target.amount;
     const heal = Math.min(target.amount, unit.max_hp - unit.hp);
     return heal ? "+" + heal : "";
+}
+
+export function blockOdds(unit: Unit, champion: Character) {
+    const front = Math.min(100, champion.block + (unit.block_bonus ?? 0));
+    return { front, side: Math.floor(front / 2) };
+}
+
+export function restLabel(champion: Character) {
+    return champion.skill.recovery === 1 ? "Rest 1 turn" : "Rest " + champion.skill.recovery + " turns";
 }
 
 export function forecast(target: Target, unit: Unit, champion: Character) {
@@ -364,7 +371,7 @@ export function hint(game: Game, turn: Turn, catalog: Catalog, aim: Square | nul
             const status = unit.statuses.stun ? "Stunned" : unit.recovery ? "Resting" : stats.role;
             return [stats.name, status + " · " + unit.hp + " HP · Range " + stats.range];
         }
-        return ["Choose a champion", "Pick a blue piece to see its moves."];
+        return ["Choose a champion", "Pick a blue piece."];
     }
     if (step === "wait") return ["Opponent’s turn", "Watch their move or inspect a piece."];
     if (step === "deploy")
@@ -384,9 +391,21 @@ export function hint(game: Game, turn: Turn, catalog: Catalog, aim: Square | nul
                       : "No special targets in reach.",
             ];
         if (action?.type === "attack" && action.outcome === "block")
-            return ["Blocked!", "Strike from behind to avoid blocks."];
+            return [
+                "Blocked!",
+                action.side === "side" && action.target_facing
+                    ? "They turned to face you."
+                    : "Strike from behind to avoid blocks.",
+            ];
+        if (action?.type === "attack" && action.side !== "rear") {
+            const defender = turn.enemies.find((u) => u.id === action.target_id);
+            if (defender?.block_bonus) {
+                const guard = blockOdds(defender, catalog[defender.character_id]);
+                return [action.damage + " damage!", "Their front block is now " + guard.front + "%."];
+            }
+        }
         if (action?.type === "attack" && game.lesson?.step === 1)
-            return [action.damage + " damage!", "Face an enemy for a better block chance."];
+            return [action.damage + " damage!", "Face the threat to block it."];
         if (action?.type === "attack")
             return [
                 action.damage + " damage!",
@@ -448,14 +467,13 @@ export function hint(game: Game, turn: Turn, catalog: Catalog, aim: Square | nul
     if (step === "skill") {
         const ally = champion.skill.target === "ally";
         const text = missed ? "Miss! Try " + champion.skill.name : champion.skill.name;
-        return [
-            text,
+        const effect =
             target && unit
                 ? forecast(target, unit, champion)
                 : ally
-                  ? "Choose a green ally."
-                  : "Pick a violet target. Always hits.",
-        ];
+                  ? "Choose a green ally"
+                  : "Pick a violet target";
+        return [text, effect + " · " + restLabel(champion)];
     }
     if (unit && target)
         return ["Attack " + catalog[unit.character_id].name, forecast(target, unit, champion)];

@@ -156,32 +156,53 @@ export default function Orders({
                             {!placement && !turn.canFinishFacing && (
                                 <div className="action-slots" role="group" aria-label="Commands">
                                     {commandOptions(game, turn).map(
-                                        ({ mode, available, label, detail, result }) => (
-                                            <button
-                                                key={mode}
-                                                className={"order " + mode}
-                                                type="button"
-                                                aria-pressed={step === mode}
-                                                disabled={!available || locked}
-                                                onClick={() => change(mode)}
-                                            >
-                                                <span className="order-medal">
-                                                    {result === "Missed" ? (
-                                                        <XMarkIcon className="miss-mark" />
-                                                    ) : result === "Blocked" ? (
-                                                        <ShieldCheckIcon className="block-mark" />
-                                                    ) : result === "Used" ? (
-                                                        <CheckIcon />
-                                                    ) : (
-                                                        <Emblem name={mode} />
-                                                    )}
-                                                </span>
-                                                <span>
-                                                    {label}
-                                                    <small>{result ?? detail}</small>
-                                                </span>
-                                            </button>
-                                        ),
+                                        ({ mode, available, label, detail, result }) => {
+                                            if (mode === "move" && undoable) {
+                                                return (
+                                                    <button
+                                                        key="undo"
+                                                        className="order undo"
+                                                        type="button"
+                                                        onClick={undo}
+                                                        disabled={locked}
+                                                        aria-label="Undo move"
+                                                    >
+                                                        <span className="order-medal">
+                                                            <ArrowTurnUpLeftIcon />
+                                                        </span>
+                                                        <span>
+                                                            Undo<small>Move</small>
+                                                        </span>
+                                                    </button>
+                                                );
+                                            }
+                                            return (
+                                                <button
+                                                    key={mode}
+                                                    className={"order " + mode}
+                                                    type="button"
+                                                    aria-pressed={step === mode}
+                                                    disabled={!available || locked}
+                                                    onClick={() => change(mode)}
+                                                >
+                                                    <span className="order-medal">
+                                                        {result === "Missed" ? (
+                                                            <XMarkIcon className="miss-mark" />
+                                                        ) : result === "Blocked" ? (
+                                                            <ShieldCheckIcon className="block-mark" />
+                                                        ) : result === "Used" ? (
+                                                            <CheckIcon />
+                                                        ) : (
+                                                            <Emblem name={mode} />
+                                                        )}
+                                                    </span>
+                                                    <span>
+                                                        {label}
+                                                        <small>{result ?? detail}</small>
+                                                    </span>
+                                                </button>
+                                            );
+                                        },
                                     )}
                                 </div>
                             )}
@@ -249,7 +270,7 @@ export default function Orders({
                     )}
                     {!waiting && !finished && (
                         <div className="end-row">
-                            {undoable && (
+                            {undoable && turn.canFinishFacing && (
                                 <button
                                     className="round-key"
                                     onClick={undo}

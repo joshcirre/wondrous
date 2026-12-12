@@ -19,6 +19,7 @@ export type Character = {
         description: string;
         cost: number;
         cooldown: number;
+        recovery: number;
         range: number;
         target: string;
     };
@@ -47,6 +48,7 @@ export type Unit = {
     mana: number;
     max_mana: number;
     facing: Facing;
+    block_bonus?: number;
     recovery: number;
     cooldown: number;
     statuses: Record<string, number>;
@@ -87,6 +89,8 @@ export type AttackEvent = {
     side: AttackSide;
     roll: AttackRoll;
     outcome: AttackOutcome;
+    /** The recorded direction at impact. Older games did not turn on block. */
+    target_facing?: Facing;
     damage: number;
 };
 export type SkillEvent = {
@@ -131,6 +135,7 @@ export type GameEvent =
     | GameOverEvent;
 export type GameEventFrame = GameEvent & { version: number; index: number };
 export type State = {
+    guard?: { step: number; cap: number };
     phase: "lobby" | "draft" | "deployment" | "battle" | "finished";
     players: { id: number; name: string }[];
     host_id: number;

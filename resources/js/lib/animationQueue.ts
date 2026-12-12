@@ -581,7 +581,16 @@ export function createAnimationQueue(options: QueueOptions) {
                 let motion: ReturnType<typeof attackMotion>;
                 let restore: (() => void) | undefined;
                 const float = attackFloat(event);
-                let spawned = false;
+                let impacted = false;
+                const impact = () => {
+                    if (impacted) return;
+                    impacted = true;
+                    if (event.outcome === "block" && event.target_facing) {
+                        ensurePose(event.target_id).facing = event.target_facing;
+                    }
+                    const tile = tileOf(event.target_id);
+                    spawnFloat({ ...float, unitId: event.target_id, x: tile.x, y: tile.y }, now());
+                };
                 next.push({
                     type: "attack",
                     duration: 0,
@@ -591,19 +600,7 @@ export function createAnimationQueue(options: QueueOptions) {
                         this.duration = reducedMotion ? 0 : motion.duration;
                         restore = lookAt(ensurePose(event.unit_id), ensurePose(event.target_id));
                         if (event.owner_id !== viewerId) holdOpponentBanner(event.owner_id);
-                        if (reducedMotion) {
-                            const tile = tileOf(event.target_id);
-                            spawnFloat(
-                                {
-                                    ...float,
-                                    unitId: event.target_id,
-                                    x: tile.x,
-                                    y: tile.y,
-                                },
-                                now(),
-                            );
-                            spawned = true;
-                        }
+                        if (reducedMotion) impact();
                     },
                     run(elapsed) {
                         const attacker = ensurePose(event.unit_id);
@@ -611,19 +608,7 @@ export function createAnimationQueue(options: QueueOptions) {
                         const dx = target.x - attacker.x;
                         const dy = target.y - attacker.y;
                         const dist = Math.hypot(dx, dy) || 1;
-                        if (!reducedMotion && !spawned && elapsed >= motion.impactAt) {
-                            const tile = tileOf(event.target_id);
-                            spawnFloat(
-                                {
-                                    ...float,
-                                    unitId: event.target_id,
-                                    x: tile.x,
-                                    y: tile.y,
-                                },
-                                now(),
-                            );
-                            spawned = true;
-                        }
+                        if (elapsed >= motion.impactAt) impact();
                         attacker.lungeX = 0;
                         attacker.lungeZ = 0;
                         attacker.flash = 0;
@@ -689,18 +674,7 @@ export function createAnimationQueue(options: QueueOptions) {
                         attacker.flash = 0;
                         target.flash = 0;
                         target.sidestep = 0;
-                        if (!spawned) {
-                            const tile = tileOf(event.target_id);
-                            spawnFloat(
-                                {
-                                    ...float,
-                                    unitId: event.target_id,
-                                    x: tile.x,
-                                    y: tile.y,
-                                },
-                                now(),
-                            );
-                        }
+                        impact();
                     },
                 });
             } else if (event.type === "skill") {

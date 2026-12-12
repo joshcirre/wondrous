@@ -6,7 +6,6 @@ use App\Game\CharacterCatalog;
 use App\Game\GameEngine;
 use App\Game\GameRuleException;
 use PHPUnit\Framework\TestCase;
-use ReflectionMethod;
 
 class GameEngineOptionsTest extends TestCase
 {
@@ -307,46 +306,59 @@ class GameEngineOptionsTest extends TestCase
         }
     }
 
-    public function test_block_chance_matches_block_factor_for_front_side_and_rear(): void
+    public function test_preview_matches_the_actual_block_roll_for_each_direction_and_guard_level(): void
     {
         $e = $this->engine();
         $s = $this->duel();
-        $factor = new ReflectionMethod(GameEngine::class, 'blockChance');
-        $blockFactor = new ReflectionMethod(GameEngine::class, 'blockFactor');
-
-        $cases = [
-            'south' => 'front',
-            'east' => 'side',
-            'west' => 'side',
-            'north' => 'rear',
-        ];
-        foreach ($cases as $facing => $side) {
-            $board = $s;
-            $board['units'][1]['facing'] = $facing;
-            $attack = $this->unitOptions($board, 1, '1-warden')['attack'][0];
-            self::assertSame($side, $attack['block_side']);
-            $expected = $factor->invoke($e, $board, 0, 1);
-            self::assertSame($expected, $attack['block_chance']);
-            $raw = $blockFactor->invoke($e, $board['units'][0], $board['units'][1]);
-            self::assertSame((int) floor(CharacterCatalog::get('warden')['block'] * $raw), $attack['block_chance']);
-            self::assertSame((int) round($attack['hit_chance'] * (1 - $attack['block_chance'] / 100)), $attack['land_chance']);
+        foreach ([0 => [40, 20], 5 => [45, 22], 10 => [50, 25]] as $bonus => [$front, $side]) {
+            $s['units'][1]['block_bonus'] = $bonus;
+            $expected = ['front' => $front, 'side' => $side, 'rear' => 0];
+            foreach (['south' => 'front', 'east' => 'side', 'west' => 'side', 'north' => 'rear'] as $facing => $angle) {
+                $s['units'][1]['facing'] = $facing;
+                $preview = $this->unitOptions($s, 1, '1-warden')['attack'][0];
+                self::assertSame($expected, $preview['block_chances']);
+                self::assertSame($angle, $preview['block_side']);
+                self::assertSame($expected[$angle], $preview['block_chance']);
+                self::assertSame((int) round(95 * (1 - $expected[$angle] / 100)), $preview['land_chance']);
+                $shot = $e->apply($s, 1, 'attack', ['unit_id' => '1-warden', 'target_id' => '2-warden']);
+                self::assertSame($angle, $shot['last_action']['side']);
+                self::assertSame($preview['block_chance'], $shot['last_action']['roll']['block_chance']);
+            }
         }
+    }
 
-        self::assertSame(40, $this->unitOptions((function () use ($s) {
-            $s['units'][1]['facing'] = 'south';
-
-            return $s;
-        })(), 1, '1-warden')['attack'][0]['block_chance']);
-        self::assertSame(20, $this->unitOptions((function () use ($s) {
-            $s['units'][1]['facing'] = 'east';
-
-            return $s;
-        })(), 1, '1-warden')['attack'][0]['block_chance']);
-        self::assertSame(0, $this->unitOptions((function () use ($s) {
-            $s['units'][1]['facing'] = 'north';
-
-            return $s;
-        })(), 1, '1-warden')['attack'][0]['block_chance']);
+    public function test_casting_stops_basic_attacks_for_the_displayed_number_of_owner_turns(): void
+    {
+        $e = $this->engine();
+        foreach (CharacterCatalog::all() as $id => $champion) {
+            $unit = '1-'.$id;
+            $rest = $id === 'arcanist' ? 2 : 1;
+            self::assertSame($rest, $champion['skill']['recovery'], $id);
+            $s = $this->duel($id);
+            $s['units'][0]['hp'] -= 10;
+            $target = $champion['skill']['target'] === 'enemy' ? '2-warden' : $unit;
+            $s = $e->apply($s, 1, 'skill', ['unit_id' => $unit, 'target_id' => $target]);
+            $attack = ['unit_id' => $unit, 'target_id' => '2-warden'];
+            for ($turn = 0; $turn <= $rest; $turn++) {
+                $opts = $this->unitOptions($s, 1, $unit);
+                self::assertEmpty($opts['attack'], $id);
+                if ($turn > 0) {
+                    self::assertSame('recovering', $opts['reason_code'], $id);
+                }
+                try {
+                    $e->apply($s, 1, 'attack', $attack);
+                    self::fail($id.' attacked too soon');
+                } catch (GameRuleException $error) {
+                    self::assertStringContainsString($turn === 0 ? 'already attacked' : 'recovering', $error->getMessage());
+                }
+                $s = $e->apply($s, 1, 'end_turn');
+                $s = $e->apply($s, 2, 'end_turn');
+            }
+            $opts = $this->unitOptions($s, 1, $unit);
+            self::assertNotEmpty($opts['attack'], $id);
+            self::assertSame($rest === $champion['skill']['cooldown'], $opts['skill']['usable'], $id);
+            self::assertSame('attack', $e->apply($s, 1, 'attack', $attack)['last_action']['type']);
+        }
     }
 
     public function test_damage_on_hit_equals_damage_dealt_on_a_forced_hit(): void

@@ -17,7 +17,14 @@ final class GameEngine
     {
         $loadout = array_values($loadout);
 
-        return ['phase' => 'lobby', 'players' => [['id' => $hostId, 'name' => $hostName]], 'host_id' => $hostId, 'turn_player_id' => null, 'turn_number' => 0, 'draft_picks' => [$hostId => []], 'offers' => [$hostId => []], 'pool' => [$hostId => $this->pool($loadout)], 'loadouts' => [$hostId => $loadout], 'units' => [], 'ready' => [], 'active_unit_id' => null, 'moved' => false, 'acted' => false, 'winner_id' => null, 'log' => [], 'reward_candidates' => [$hostId => []]];
+        return [
+            // Freeze the rule at creation so a release never changes an unfinished duel.
+            'guard' => ['step' => 5, 'cap' => 10],
+            'phase' => 'lobby', 'players' => [['id' => $hostId, 'name' => $hostName]], 'host_id' => $hostId,
+            'turn_player_id' => null, 'turn_number' => 0, 'draft_picks' => [$hostId => []], 'offers' => [$hostId => []],
+            'pool' => [$hostId => $this->pool($loadout)], 'loadouts' => [$hostId => $loadout], 'units' => [], 'ready' => [],
+            'active_unit_id' => null, 'moved' => false, 'acted' => false, 'winner_id' => null, 'log' => [], 'reward_candidates' => [$hostId => []],
+        ];
     }
 
     public function apply(array $s, int $actorId, string $type, array $payload = []): array
@@ -207,7 +214,7 @@ final class GameEngine
                 }
             }
             $s['acted'] = true;
-            $s['units'][$i]['recovery'] = ($skill && $c['id'] === 'arcanist' ? 2 : 1) + 1;
+            $s['units'][$i]['recovery'] = ($skill ? $c['skill']['recovery'] : 1) + 1;
             $this->checkWinner($s);
         }
         $s['active_unit_id'] = $u['id'];
@@ -327,16 +334,14 @@ final class GameEngine
         $u = $s['units'][$i];
         $t = $s['units'][$j];
         $c = CharacterCatalog::get($u['character_id']);
-        $d = CharacterCatalog::get($t['character_id']);
-        $factor = $this->blockFactor($u, $t);
-        $side = $factor === 1.0 ? 'front' : ($factor === 0.0 ? 'rear' : 'side');
-        $chance = (int) floor($d['block'] * $factor);
+        $side = $this->attackSide($u, $t);
         if ($roll) {
+            $chance = $this->blockChances($t)[$side];
             $hit = ($this->random)(1, 100);
             if ($hit > $c['accuracy']) {
                 $this->log($s, Chronicle::fill(Chronicle::MISS, [
                     'name' => Chronicle::unitName($s, $u),
-                    'chance' => $c['accuracy'],
+                    'chance' => 100 - $c['accuracy'],
                 ]));
                 $this->emit($s, 'attack', [
                     'unit_id' => $u['id'], 'owner_id' => $u['owner_id'], 'target_id' => $t['id'], 'target_owner_id' => $t['owner_id'],
@@ -346,9 +351,12 @@ final class GameEngine
 
                 return 0;
             }
-            $chance = $this->blockChance($s, $i, $j);
             $block = ($this->random)(1, 100);
             if ($block <= $chance) {
+                if (isset($s['guard'])) {
+                    $s['units'][$j]['facing'] = $this->attackFrom($u, $t);
+                    unset($s['units'][$j]['block_bonus']);
+                }
                 $this->log($s, Chronicle::fill(Chronicle::BLOCKED, [
                     'name' => Chronicle::unitName($s, $t),
                     'chance' => $chance,
@@ -358,17 +366,22 @@ final class GameEngine
                     'unit_id' => $u['id'], 'owner_id' => $u['owner_id'], 'target_id' => $t['id'], 'target_owner_id' => $t['owner_id'],
                     'side' => $side, 'roll' => ['accuracy' => $c['accuracy'], 'hit_roll' => $hit, 'block_chance' => $chance, 'block_roll' => $block],
                     'outcome' => 'block', 'damage' => 0,
+                    ...(isset($s['guard']) ? ['target_facing' => $s['units'][$j]['facing']] : []),
                 ]);
 
                 return 0;
             }
             $this->log($s, Chronicle::fill(Chronicle::HIT, [
                 'name' => Chronicle::unitName($s, $u),
-                'chance' => $c['accuracy'],
+                'chance' => $this->landChance($c['accuracy'], $chance),
             ]));
         }
         $damage = $this->resolveDamage($s, $i, $j, $amount, $pierce);
         $s['units'][$j]['hp'] -= $damage;
+        // Only a failed block roll earns guard. Spells and rear hits bypass it.
+        if ($roll && $side !== 'rear' && isset($s['guard']) && $s['units'][$j]['hp'] > 0) {
+            $s['units'][$j]['block_bonus'] = min($s['guard']['cap'], ($t['block_bonus'] ?? 0) + $s['guard']['step']);
+        }
         $this->log($s, Chronicle::fill(Chronicle::DAMAGE, [
             'attacker' => Chronicle::unitName($s, $u),
             'defender' => Chronicle::unitName($s, $t),
@@ -549,15 +562,21 @@ final class GameEngine
         return abs($x) > abs($y) ? ($x > 0 ? 'east' : 'west') : ($y > 0 ? 'south' : 'north');
     }
 
-    private function blockFactor(array $attacker, array $defender): float
+    private function attackFrom(array $attacker, array $defender): string
     {
-        $from = $this->direction($attacker['x'] - $defender['x'], $attacker['y'] - $defender['y']);
-        if ($from === $defender['facing']) {
-            return 1.0;
+        return $this->direction($attacker['x'] - $defender['x'], $attacker['y'] - $defender['y']);
+    }
+
+    private function attackSide(array $attacker, array $defender): string
+    {
+        $from = $this->attackFrom($attacker, $defender);
+        $facing = $defender['facing'];
+        if ($from === $facing) {
+            return 'front';
         }
         $opposite = ['north' => 'south', 'south' => 'north', 'east' => 'west', 'west' => 'east'];
 
-        return $from === $opposite[$defender['facing']] ? 0.0 : 0.5;
+        return $from === $opposite[$facing] ? 'rear' : 'side';
     }
 
     private function reachable(array $s, array $u, int $x, int $y, int $range): bool
@@ -717,25 +736,21 @@ final class GameEngine
     {
         [$i, $j] = [$this->unitIndex($s, $attacker['id']), $this->unitIndex($s, $defender['id'])];
         $hit = CharacterCatalog::get($attacker['character_id'])['accuracy'];
-        $block = $this->blockChance($s, $i, $j);
-        $factor = $this->blockFactor($attacker, $defender);
+        $side = $this->attackSide($attacker, $defender);
+        $chances = $this->blockChances($defender);
+        $block = $chances[$side];
 
         $damage = $this->resolveDamage($s, $i, $j, CharacterCatalog::get($attacker['character_id'])['attack'], false);
-        $catalogBlock = CharacterCatalog::get($defender['character_id'])['block'];
 
         return [
             'target_id' => $defender['id'],
             'hit_chance' => $hit,
-            'block_side' => $factor === 1.0 ? 'front' : ($factor === 0.0 ? 'rear' : 'side'),
+            'block_side' => $side,
             'block_chance' => $block,
             'damage_on_hit' => $damage,
-            'land_chance' => (int) round($hit * (1 - $block / 100)),
+            'land_chance' => $this->landChance($hit, $block),
             'lethal' => $damage >= $defender['hp'],
-            'block_chances' => [
-                'front' => (int) floor($catalogBlock * 1.0),
-                'side' => (int) floor($catalogBlock * 0.5),
-                'rear' => 0,
-            ],
+            'block_chances' => $chances,
         ];
     }
 
@@ -797,11 +812,16 @@ final class GameEngine
         throw new GameRuleException('Character not found.');
     }
 
-    private function blockChance(array $s, int $i, int $j): int
+    private function landChance(int $accuracy, int $block): int
     {
-        $defender = CharacterCatalog::get($s['units'][$j]['character_id']);
+        return (int) round($accuracy * (100 - $block) / 100);
+    }
 
-        return (int) floor($defender['block'] * $this->blockFactor($s['units'][$i], $s['units'][$j]));
+    private function blockChances(array $defender): array
+    {
+        $front = min(100, CharacterCatalog::get($defender['character_id'])['block'] + ($defender['block_bonus'] ?? 0));
+
+        return ['front' => $front, 'side' => intdiv($front, 2), 'rear' => 0];
     }
 
     private function armorFor(array $s, int $j): int
@@ -826,7 +846,7 @@ final class GameEngine
             'ranger' => 34,
             'knight' => 22,
             'arcanist' => 39,
-            'rogue' => $this->blockFactor($s['units'][$i], $s['units'][$j]) === 0.0 ? 52 : 32,
+            'rogue' => $this->attackSide($s['units'][$i], $s['units'][$j]) === 'rear' ? 52 : 32,
             'pikeman' => 26,
             'pyromancer' => 28,
             'frostweaver' => 23,

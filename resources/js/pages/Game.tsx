@@ -240,7 +240,7 @@ function MatchPage({
     });
     return (
         <main
-            className={"court" + (preparation ? " preparation" : "")}
+            className={preparation ? "court preparation" : "court in-match"}
             onPointerDownCapture={() => unlockSound(prefs.sound)}
             onKeyDownCapture={() => unlockSound(prefs.sound)}
         >

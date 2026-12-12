@@ -11,8 +11,8 @@ import {
 } from "@heroicons/react/20/solid";
 import Dialog from "../components/Dialog";
 import { statusBadgeRow } from "../lib/statusCues";
-import type { Catalog, Game, StatusCatalog, Unit } from "../types";
-import { coordinate, viewFacing } from "./turn";
+import type { Catalog, Game, State, StatusCatalog, Unit } from "../types";
+import { blockOdds, coordinate, restLabel, viewFacing } from "./turn";
 import FacingChoices from "./FacingChoices";
 import { Emblem, Figurine } from "./Art";
 import { Resources, roles } from "./Orders";
@@ -42,7 +42,7 @@ export function Overlay({
     );
 }
 
-export function Help() {
+export function Help({ guard }: { guard?: State["guard"] }) {
     return (
         <>
             <p className="goal">
@@ -82,9 +82,16 @@ export function Help() {
                 <summary>More tactics and controls</summary>
                 <p>
                     Violet gems show moves that bring a special into range. You can attack before
-                    moving. The compass turns your champion mid-turn. Attacking or using a special costs
-                    a turn of rest. Each turn restores 5 mana. Select a portrait for details.
+                    moving. Attacking or casting costs one turn of rest, or two for Arcane Lance.
+                    Your team regains 5 mana each turn.
                 </p>
+                {guard && (
+                    <p>
+                        A block turns you toward the attacker. Each front or side hit that gets through
+                        adds {guard.step} points to front block, up to +{guard.cap} until you block.
+                        Side block is half. Rear strikes and specials bypass guard.
+                    </p>
+                )}
                 <p>
                     Arrow keys explore the board. Enter selects. M moves, A attacks and S readies a
                     special. Z undoes a practice move. E ends your turn. Escape closes a panel.
@@ -110,7 +117,10 @@ export function Inspect({
     flipped: boolean;
 }) {
     const c = catalog[unit.character_id];
-    const cooldown = Math.max(0, unit.cooldown - Number(active));
+    const guard = blockOdds(unit, c);
+    // A fresh cast includes the rest of this activation. Moving a champion
+    // whose spell is already recharging must not shorten its displayed timer.
+    const cooldown = Math.min(unit.cooldown, c.skill.cooldown);
     const badges = statusBadgeRow({
         statuses: unit.statuses,
         facts,
@@ -152,7 +162,8 @@ export function Inspect({
                 </div>
             </div>
             <p>
-                {c.accuracy}% accuracy · {c.block}% front block
+                {c.accuracy}% accuracy · {guard.front}% front block · {guard.side}% side
+                {!!unit.block_bonus && <strong> (+{unit.block_bonus} front until next block)</strong>}
             </p>
             <div className="skill-note">
                 <Emblem name="skill" />
@@ -161,7 +172,7 @@ export function Inspect({
                     <p>{c.skill.description}</p>
                     <small>
                         {c.skill.cost} mana · {c.skill.range ? "Range " + c.skill.range : "All allies"}{" "}
-                        ·{" "}
+                        · {restLabel(c)} ·{" "}
                         {cooldown
                             ? "Ready in " + cooldown + (cooldown === 1 ? " turn" : " turns")
                             : c.skill.cooldown + " turns to recharge"}
@@ -231,7 +242,7 @@ export default function Panels({
     if (modal === "help")
         return (
             <Overlay label="How to play" close={close}>
-                <Help />
+                <Help guard={state.guard} />
                 {game.reduced_board && (
                     <p>In guided play, specials appear on your fourth turn or after a miss.</p>
                 )}
@@ -242,12 +253,13 @@ export default function Panels({
         );
     if (modal === "face") {
         const u = state.units.find((u) => u.id === (state.active_unit_id ?? selected));
-        return u && state.turn_player_id === viewer ? (
+        if (!u || state.turn_player_id !== viewer) return null;
+        const guard = blockOdds(u, catalog[u.character_id]);
+        return (
             <Overlay label="Change facing" close={close}>
                 <p>
                     Face a threat to block it. {catalog[u.character_id].name} blocks{" "}
-                    {catalog[u.character_id].block}% from the front,{" "}
-                    {Math.floor(catalog[u.character_id].block / 2)}% from the side and none from behind.
+                    {guard.front}% from the front, {guard.side}% from the side and none from behind.
                 </p>
                 <FacingChoices
                     piece={u}
@@ -256,7 +268,7 @@ export default function Panels({
                     onChoose={(facing) => confirm("face", { unit_id: u.id, facing })}
                 />
             </Overlay>
-        ) : null;
+        );
     }
     if (modal === "history")
         return (

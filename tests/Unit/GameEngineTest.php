@@ -123,6 +123,92 @@ class GameEngineTest extends TestCase
         self::assertStringContainsString("Alice's Iron Warden", implode(' ', array_column($rear['log'], 'text')));
     }
 
+    public function test_failed_blocks_raise_only_this_defenders_odds_until_they_block(): void
+    {
+        $s = $this->duel();
+        $e = new GameEngine($this->rolls([1, 41, 1, 46, 1, 51, 1, 50]));
+        $shot = ['unit_id' => '1-warden', 'target_id' => '2-warden'];
+        foreach ([40, 45, 50, 50] as $n => $chance) {
+            $s = $e->apply($s, 1, 'attack', $shot);
+            self::assertSame($chance, $s['last_action']['roll']['block_chance']);
+            self::assertSame($n === 3 ? 'block' : 'hit', $s['last_action']['outcome']);
+            self::assertArrayNotHasKey('block_bonus', $s['units'][0]);
+            // Both champions take turns, including the attacker's recovery turn.
+            foreach ([1, 2, 1, 2] as $player) {
+                $s = $e->apply($s, $player, 'end_turn');
+            }
+            self::assertSame([5, 10, 10, 0][$n], $s['units'][1]['block_bonus'] ?? 0);
+        }
+        self::assertSame(40, $e->options($s, 1)['units']['1-warden']['attack'][0]['block_chance']);
+        self::assertSame(88, $s['units'][1]['hp']);
+    }
+
+    public function test_a_side_block_turns_at_impact_without_changing_the_roll_or_spending_the_defenders_turn(): void
+    {
+        $s = $this->duel('ranger', 'knight');
+        $s['units'][1]['block_bonus'] = 5;
+        $s['units'][1]['recovery'] = 1;
+        $shot = ['unit_id' => '1-ranger', 'target_id' => '2-knight'];
+        // Ties use the vertical axis. A longer horizontal displacement uses that axis.
+        foreach ([[4, 4, 'south'], [4, 2, 'north'], [5, 4, 'east'], [1, 4, 'west']] as [$x, $y, $from]) {
+            $s['units'][0]['x'] = $x;
+            $s['units'][0]['y'] = $y;
+            $s['units'][1]['facing'] = in_array($from, ['north', 'south']) ? 'west' : 'north';
+            $e = new GameEngine($this->rolls([90, 16]));
+            $after = $e->apply($s, 1, 'attack', $shot);
+            $event = $this->onlyEvent($after, 'attack');
+            self::assertSame('block', $event['outcome']);
+            self::assertSame('side', $event['side']);
+            self::assertSame(16, $event['roll']['block_chance']);
+            self::assertSame($from, $event['target_facing']);
+            self::assertSame($from, $after['units'][1]['facing']);
+            self::assertSame(110, $after['units'][1]['hp']);
+            self::assertSame(1, $after['units'][1]['recovery']);
+            self::assertArrayNotHasKey('block_bonus', $after['units'][1]);
+            self::assertSame('1-ranger', $after['active_unit_id']);
+            self::assertFalse($e->options($after, 1)['units']['1-ranger']['skill']['usable']);
+            self::assertSame($from, $e->apply($after, 1, 'end_turn')['units'][1]['facing']);
+        }
+    }
+
+    public function test_misses_spells_and_rear_strikes_neither_earn_nor_consume_guard(): void
+    {
+        $s = $this->duel('knight');
+        $s['units'][1]['facing'] = 'east';
+        $shot = ['unit_id' => '1-knight', 'target_id' => '2-warden'];
+        $e = new GameEngine($this->rolls([95, 21, 96, 1, 1]));
+        $hit = $e->apply($s, 1, 'attack', $shot);
+        self::assertSame(5, $hit['units'][1]['block_bonus']);
+        self::assertSame('east', $hit['units'][1]['facing']);
+        $s['units'][1]['block_bonus'] = 5;
+        $miss = $e->apply($s, 1, 'attack', $shot);
+        self::assertSame($s['units'][1], $miss['units'][1]);
+        $cast = $e->apply($miss, 1, 'skill', $shot);
+        self::assertSame('east', $cast['units'][1]['facing']);
+        self::assertSame(5, $cast['units'][1]['block_bonus']);
+        self::assertSame(117, $cast['units'][1]['hp']);
+        $s['units'][1]['facing'] = 'north';
+        $rear = $e->apply($s, 1, 'attack', $shot);
+        self::assertSame('hit', $rear['last_action']['outcome']);
+        self::assertSame('north', $rear['units'][1]['facing']);
+        self::assertSame(5, $rear['units'][1]['block_bonus']);
+    }
+
+    public function test_existing_matches_keep_fixed_chances_and_their_original_pose_on_block(): void
+    {
+        $s = $this->duel();
+        unset($s['guard']);
+        $s['units'][1]['facing'] = 'east';
+        $shot = ['unit_id' => '1-warden', 'target_id' => '2-warden'];
+        $e = new GameEngine($this->rolls([95, 21, 95, 20]));
+        $hit = $e->apply($s, 1, 'attack', $shot);
+        self::assertArrayNotHasKey('block_bonus', $hit['units'][1]);
+        $blocked = $e->apply($s, 1, 'attack', $shot);
+        self::assertSame('block', $blocked['last_action']['outcome']);
+        self::assertSame($s['units'][1], $blocked['units'][1]);
+        self::assertArrayNotHasKey('target_facing', $blocked['last_action']);
+    }
+
     public function test_missed_attack_still_consumes_action_and_recovery(): void
     {
         $s = (new GameEngine(fn ($min, $max) => $max))->apply($this->duel(), 1, 'attack', ['unit_id' => '1-warden', 'target_id' => '2-warden']);
@@ -425,6 +511,8 @@ class GameEngineTest extends TestCase
         $miss = (new GameEngine($this->rolls([100])))->apply($s, 1, 'attack', ['unit_id' => '1-warden', 'target_id' => '2-warden']);
         $block = (new GameEngine($this->rolls([10, 1])))->apply($s, 1, 'attack', ['unit_id' => '1-warden', 'target_id' => '2-warden']);
 
+        self::assertStringContainsString('Hit, 57% chance.', implode(' ', array_column($hit['log'], 'text')));
+        self::assertStringContainsString('Miss, 5% chance.', implode(' ', array_column($miss['log'], 'text')));
         $hitEvent = $this->onlyEvent($hit, 'attack');
         self::assertSame([
             'type' => 'attack',

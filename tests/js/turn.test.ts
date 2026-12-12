@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
     badge,
+    blockOdds,
     commandOptions,
     coordinate,
     forecast,
@@ -38,9 +39,17 @@ const knight: Character = {
     range: 1,
     accuracy: 95,
     block: 28,
-    skill: { name: "Shield Bash", description: "", target: "enemy", range: 1, cost: 20, cooldown: 3 },
+    skill: {
+        name: "Shield Bash",
+        description: "",
+        target: "enemy",
+        range: 1,
+        cost: 20,
+        cooldown: 3,
+        recovery: 1,
+    },
 };
-const warden: Character = { ...knight, id: "warden", name: "Iron Warden" };
+const warden: Character = { ...knight, id: "warden", name: "Iron Warden", block: 40 };
 const ranger: Character = {
     ...knight,
     id: "ranger",
@@ -229,10 +238,7 @@ describe("the turn guide", () => {
         const turn = read(second.id, "move");
         assert.equal(turn.piece, first);
         assert.equal(turn.step, "attack");
-        assert.deepEqual(hint(game, turn, catalog, null), [
-            "Attack Iron Warden",
-            "20 damage · 95% hit",
-        ]);
+        assert.deepEqual(hint(game, turn, catalog, null), ["Attack Iron Warden", "20 damage · 95% hit"]);
     });
     it("can attack first and still reposition after a hit, without offering another cast", () => {
         const { game, state, entry, read } = setup();
@@ -261,6 +267,15 @@ describe("the turn guide", () => {
         assert.equal(read(null, "move").threats.size, 0);
         assert.equal(read().canCast, false);
     });
+    it("shows the current block chances in inspection and one combined hit chance while aiming", () => {
+        const defender = unit(warden, 2, 3, 3);
+        assert.deepEqual(blockOdds(defender, warden), { front: 40, side: 20 });
+        defender.block_bonus = 5;
+        assert.deepEqual(blockOdds(defender, warden), { front: 45, side: 22 });
+        const shot = { ...attack, block_side: "side" as const, block_chance: 22, land_chance: 74 };
+        assert.equal(forecast(shot, defender, knight), "20 damage · 74% hit");
+        assert.equal(badge(shot, defender), "74%");
+    });
     it("offers a ready paid follow-up only on a genuine miss", () => {
         const { state, game, read, entry, first } = setup();
         state.acted = true;
@@ -282,11 +297,17 @@ describe("the turn guide", () => {
         state.moved = true;
         assert.equal(read().step, "skill");
         assert.equal(read().canFinishFacing, false);
-        assert.equal(hint(game, read(), catalog, null)[0], "Miss! Try Shield Bash");
+        assert.deepEqual(hint(game, read(), catalog, null), [
+            "Miss! Try Shield Bash",
+            "13 damage · Stuns · Rest 1 turn",
+        ]);
         state.last_action.outcome = "block";
         assert.equal(read().step, "end");
         assert.equal(read().canFinishFacing, true);
         assert.equal(hint(game, read(), catalog, null)[0], "Blocked!");
+        state.last_action.side = "side";
+        state.last_action.target_facing = "south";
+        assert.equal(hint(game, read(), catalog, null)[1], "They turned to face you.");
         assert.equal(commandOptions(game, read())[1].result, "Blocked");
         assert.equal(commandOptions(game, read())[2].result, "Skipped");
         state.last_action.outcome = "miss";
