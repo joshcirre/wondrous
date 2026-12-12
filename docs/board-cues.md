@@ -6,7 +6,7 @@ The board and command panel describe one decision at a time. A square stays in t
 | --- | --- |
 | Blue lit pieces | Choose one ready champion. Select a dim piece to check why it rests. |
 | Gold border under a champion | This is the selected champion. Read its role under its portrait. |
-| Blue tile with a dot | Move there. Point or use the arrow keys to see the path and destination. |
+| Blue tile with a dot | Move there. Allies along the path step aside. Enemies block the path. |
 | Gold tile with a boot | A suggested opening move. You can still choose another legal tile. |
 | Crossed swords on a blue tile | Moving here puts a basic attack in range. |
 | Violet gem on a blue tile | Moving here puts a special in range. The fourth lesson highlights spell range. |
@@ -14,10 +14,16 @@ The board and command panel describe one decision at a time. A square stays in t
 | Violet target | Spend mana on a special. The badge previews damage. The prompt shows how many of your turns the caster will rest. |
 | Green target | Aid an ally. Healing previews stop at maximum health. |
 | Check on a command | That action was spent. An amber cross shows a miss. A shield shows a block. |
-| Four poses under Face & finish | Choose which side to guard. The gold outline marks the current direction. Choosing any pose ends the turn. |
+| Four poses under Face & finish | Choose which side to guard. The gold outline marks the current direction. Choosing any pose ends the turn. After attacking in place you can face immediately or move to a blue tile first. |
 | Green End turn button | Keep your current direction and hand over play. |
 | Red ribbon | The other side is playing. The board animates resolved events in order. |
 | Grey miniature with Zz or a star | Resting or stunned. Inspect the piece for duration and other effects. |
+
+## Timed duels and puzzles
+
+In a match found through the lobby, the clock below the ribbon covers the entire turn. **Grace** marks the extra 15 seconds. The menu shows both possible Elo changes in Ranked. A lost connection keeps the board in place while the game fetches the latest turn. The clock continues.
+
+In **Puzzles**, choose a marked tile, target or pose. The board plays out the consequences. **Try again** restores the starting position. In a personal loss review, **Watch turn** shows the recorded hit and **Match result** returns you to your original result.
 
 ## Four guided turns
 

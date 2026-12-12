@@ -13,7 +13,7 @@ Install PHP 8.4.1 through 8.5.x, Composer 2, Node 22.12 or newer and npm. PHP 8.
 ./bin/dev
 ```
 
-The development process runs Laravel on port 8005, Vite, a queue worker, Reverb on 8080 and the correspondence scheduler. The scripts try the default PHP, then versioned executables and Homebrew paths. Set `WONDROUS_PHP` to select an executable explicitly. To change the web port, run `WONDROUS_PORT=8006 ./bin/dev` and adjust `APP_URL` in your local environment.
+The development process runs Laravel on port 8005, Vite, a queue worker, Reverb on 8080 and the match deadline scheduler. The scripts try the default PHP, then versioned executables and Homebrew paths. Set `WONDROUS_PHP` to select an executable explicitly. To change the web port, run `WONDROUS_PORT=8006 ./bin/dev` and adjust `APP_URL` in your local environment.
 
 ## Play your first turn
 
@@ -30,9 +30,11 @@ The first four turns introduce movement, recovery, a rear strike and magic. The 
 
 - **Guest practice** stays with the browser session. Reloading the page resumes that board while the session and cache entry last. Signing in starts a separate account session. Guest practice creates no account, permanent replay or rewards.
 - **Account play** starts at [Sign in](http://127.0.0.1:8005/login). Play a guided match or choose standard practice. Standard practice introduces formations after one finish and the full draft after two. An unfinished practice game can stay open alongside multiplayer. Practice has no timer, rating changes, crowns or card claims.
-- **Multiplayer** lets you host a match or join by code or invitation link. Each player drafts six champions, then sets a hidden formation. Live matches have no turn clock. Correspondence allows 24 hours for a pick, formation or complete turn. Ranked and correspondence play unlock after a win or five qualifying finishes.
+- **Find match** pairs two people for a Casual or Ranked duel. Both players accept before the draft. Pick six champions each, deploy in secret, then take one turn at a time. Try a puzzle or play the computer during a long search. See [matchmaking and Elo](docs/MATCHMAKING.md).
+- **Play a friend** creates a private invitation or accepts a six-character code. Choose untimed live play or correspondence with 24 hours per pick, formation or complete turn. Ranked and correspondence unlock after a win or five matches past turn eight.
 - **Replays** are private to participants in finished account games. Review actions on the illustrated board, flip perspective, change playback speed or open the detailed timeline and optional 3D view.
-- **Collection** choices influence draft offers. Everyone can play the same twelve champions with the same stats, including four specialists available on loan.
+- **Your warband** lets you recruit a specific specialist for 100 crowns or keep one you borrowed in a qualifying win. Preferences affect casual drafts. Both sides get identical odds and stats in Ranked.
+- **Puzzles** at [Tactics](http://127.0.0.1:8005/tactics) teach one decision at a time. After an elimination loss, **Try that turn** appears when the game can show a different way to handle a specific threat.
 
 To try multiplayer locally, open two independent browser profiles. You can register new accounts or run `php artisan db:seed --class=DemoSeeder` locally to add `rowan` and `elara`, both with password `wondrous-demo`. The demo seeder refuses production and leaves existing accounts alone.
 

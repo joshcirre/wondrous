@@ -2,9 +2,9 @@
 
 ## Illustrated court
 
-Build the app with `npm run build` and stop any Vite dev server. Install the test browsers with `npx playwright install chromium webkit firefox`. Run `npm run test:browser`. The Playwright configuration starts local Laravel servers on 18121 and 18122, each with an isolated SQLite database, cache, cookies, queue settings and demo accounts. Set `WONDROUS_PHP` if the default executable needs an override.
+Build the app with `npm run build` and stop any Vite dev server. Install the test browsers with `npx playwright install chromium webkit firefox`. Run `npm run test:browser`. The Playwright configuration starts local Laravel servers on 18121, 18122 and 18123, each with an isolated SQLite database, cache, cookies, queue settings and demo accounts. Set `WONDROUS_PHP` if the default executable needs an override.
 
-One server uses the local combat roller's hit sequence and one forces misses. It only works in the local environment. Remove any personal development roll override before testing. The suite creates no matches on the development server.
+Separate local servers exercise hits, misses and blocks. It only works in the local environment. Remove any personal development roll override before testing. The suite creates no matches on the development server.
 
 - Chromium, WebKit and Firefox exercise the first four turns, true misses, paid follow-ups, undo, the compass, keyboard previews, an early pass, inspection, settings persistence and the help panel. Each engine decodes both sets of twelve strips and checks for four distinct silhouettes, visible content and clear edges.
 - A miss followed by Shield Bash must expose the four finishing poses. A single tap posts one versioned command, and reload must preserve the chosen guard. A mid-turn compass change leaves attack and undo available.
@@ -12,10 +12,13 @@ One server uses the local combat roller's hit sequence and one forces misses. It
 - Each browser runs axe checks for the opening and its overlays, a virtual-clock check of a forced solo pass, and an interrupted network request. Only the forced-pass timing check simulates a late-game position.
 - The Chromium multiplayer test uses independent desktop and touch browser sessions. It follows an invitation through registration, alternates twelve picks, places hidden teams, locks them, exchanges turns, verifies opposite screen directions on each device, resigns and steps through a private replay from both sides. Saved practice checks resume, the progression into formation and draft, and the detailed timeline with WebGL disabled.
 
+- Chromium and WebKit run independent searches on separate test databases to keep normal sign-in limits active. They cover blind acceptance, decline and requeue, profile navigation, placement points, draft clocks, rematch invites, countdown layout, hidden deployments and a dropped mobile connection. They also check accessible names and contrast on the lobby, profile, navigation, warband, match prompt and standings. A separate search plays a puzzle and waits through the real 30-second practice offer, then resumes the same practice game after the matched duel.
+- Chromium and WebKit exercise all five tactics puzzles, seven viewport sizes, keyboard input, the exact saved Warden loss and return to the original result. The saved lesson must post no actions.
+
 The default test servers log broadcast notifications so that the polling fallback is exercised. To verify sockets too, build with the local Reverb settings and start the matching Reverb instance. Then run the following command.
 
 ```sh
-WONDROUS_TEST_BROADCAST=reverb WONDROUS_CAPTURE=1 npx playwright test --project=chromium tests/browser/multiplayer.spec.ts
+WONDROUS_TEST_BROADCAST=reverb WONDROUS_CAPTURE=1 npx playwright test --project=chromium tests/browser/multiplayer.spec.ts tests/browser/queue.spec.ts
 ```
 
 Optional captures go to `output/playwright/`, which Git ignores. Browser emulation covers touch events and viewport sizes. It cannot validate physical tap comfort, phone thermals or a new player's understanding.

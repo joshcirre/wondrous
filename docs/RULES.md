@@ -4,15 +4,15 @@
 
 Guests start in a private guided battle. Signed-in players can choose the same opening or standard practice. Each side already has six champions in the guided battle. The computer tries three legal opening responses before using its tactical search. When a response is impossible it considers the actual position.
 
-Every player controls one champion on their own turn. The number at the top counts turns by both sides. On a guided board, each side normally unlocks specials on its fourth personal turn. A missed basic attack can unlock a follow-up earlier on that same turn. Standard practice and the ordinary multiplayer setup allow immediate specials unless the host chooses the gradual introduction.
+Every player controls one champion on their own turn. The number at the top counts turns by both sides. On a guided board, each side normally unlocks specials on its fourth personal turn. A missed basic attack can unlock a follow-up earlier on that same turn. Matchmaking always allows specials from the start. In standard practice or a private invitation you can choose a gradual introduction.
 
 See [the board guide](board-cues.md) for the opening, symbols and shortcuts.
 
 ## Equal access and draft
 
-Two players draft six distinct characters each, alternating visible picks from three randomized offers. Both players have access to the same twelve characters: eight standards and four specialist loans. Owning cards never increases combat stats or removes your opponent's access. A loadout can contain up to four distinct owned specialists; its first character is guaranteed in the first draft offer. Remaining offer slots use weighted sampling without replacement from that player's undrafted pool: each character has one draw ticket, and every preferred owned specialist has one extra ticket (weight two). All four preferences therefore influence offers throughout the draft, while both players retain the full shared pool. Choosing a character removes both of its tickets, so an offer cannot contain duplicates. Each side can field the same character as its opponent, but cannot draft a character twice themselves.
+Two players draft six distinct characters each, alternating visible picks from three randomized offers. Both players have access to the same twelve characters: eight standards and four specialist loans. Owning cards never increases combat stats or removes your opponent's access. Ranked gives every undrafted champion one draw ticket. It ignores ownership. In casual, private and standard practice drafts you can prefer up to four owned specialists. Your first preference is guaranteed in the first offer. Remaining offer slots use weighted sampling without replacement from that player's undrafted pool: each character has one draw ticket, and every preferred owned specialist has one extra ticket (weight two). All four preferences therefore influence offers throughout the draft, while both players retain the full shared pool. Choosing a character removes both of its tickets, so an offer cannot contain duplicates. Each side can field the same character as its opponent, but cannot draft a character twice themselves.
 
-Specialists drafted as loans are recorded as reward candidates. Match persistence determines winner rewards, currency and ranked rating. Rating and currency never modify the engine's combat stats. Strategic skill still matters: equal access does not promise equal win rates between players of very different skill.
+After eight completed battle turns, multiplayer awards 100 crowns to the winner and 30 to the other player. The winner can keep one specialist drafted on loan. A duplicate claim grants 40 crowns. You can spend 100 crowns to recruit a specific unowned specialist. Practice and friendly rematches pay no rewards. Match persistence determines winner rewards, currency and ranked rating. Rating and currency never modify the engine's combat stats. Strategic skill still matters: equal access does not promise equal win rates between players of very different skill.
 
 ## Deployment and turns
 
@@ -66,10 +66,24 @@ The living Herald grants +4 armor to allies, including itself, within Manhattan 
 The server validates phase, membership, turn, ownership, recovery, targeting, resources, range and board geometry. Coordinates must be actual integers from 0 through 7. Clients supply intentions, never resulting health, random rolls, mana, positions for enemy units, or a winner. The persistence layer serializes actions with a version precondition to prevent concurrent double actions. The pure engine accepts an injectable random callback for repeatable tests; production uses `random_int`.
 
 
-## Correspondence matches
+## Matchmaking
 
-Live matches have no turn deadline and each player may have one unfinished live match. Correspondence matches are unranked, allow multiple simultaneous games, and give 24 hours per draft pick or complete battle turn. The clock begins when an opponent joins; an empty lobby never expires. Each new picker or player turn starts a fresh 24-hour window. Moving, attacking, casting, and changing facing do not restart it.
+Choose Casual to play without rating changes. Choose Ranked to play for Elo. Both players have 20 seconds to accept. You see the opponent after both accept. During the game, the menu shows the Elo you can gain or lose. Ranked forfeits and timeouts count from the first draft pick. The first ten games are labeled placements.
+
+The first player is chosen at random. Each draft pick gets 45 seconds. Both formations share 90 seconds, then each full turn gets 75 seconds. A 15-second grace period follows each countdown. Partial moves, reconnecting and opening a menu leave the deadline unchanged. The player who misses a deadline loses. If both players miss deployment the match is void.
+
+A friendly rematch reverses seats, repeats each player's earlier offers while their picks still match and leaves ratings unchanged. See [pairing and scoring](MATCHMAKING.md).
+
+## Private invitations
+
+Private live invitations have no clock. Each player can play one live multiplayer game at a time. Correspondence matches are unranked, allow multiple simultaneous games, and give 24 hours per draft pick or complete battle turn. The clock begins when an opponent joins; an empty lobby never expires. Each new picker or player turn starts a fresh 24-hour window. Moving, attacking, casting, and changing facing do not restart it.
 
 Deployment gives both players the same 24-hour window. Ready locks your formation and satisfies your deadline; it does not extend the opponent's time. If one player misses the cutoff, the ready player wins. If both miss it, the match is a draw. A missed draft or battle deadline loses the match. The server resolves deadlines even if the browser is closed, with a scheduled check every minute and an immediate check when the match is read or acted on. Correspondence never changes ranked rating. Battle rewards still require eight completed turns; earlier phases and draws award none.
+
+## Learning from a loss
+
+**Try that turn** shows a decision from your own game when the engine can verify an alternative. Watch the recorded strike, then test a different facing, an interception or a safe tile. A successful retry only addresses the named threat. It cannot change the match result, the replay or your Elo.
+
+The five standalone puzzles include an experimental Glacial Swap. Frost Weaver still roots enemies in regular games.
 
 After a match finishes, both participants can replay its recorded decisions and combat outcomes. Replays reveal both deployments but omit every player's private draft offers and collection provenance.
