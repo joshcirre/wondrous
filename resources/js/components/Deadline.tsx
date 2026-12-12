@@ -1,34 +1,63 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export default function Deadline({
     due,
     prefix = "Due",
+    live = false,
+    serverTime,
+    grace = 15,
 }: {
     due: string | null;
     prefix?: string;
+    live?: boolean;
+    serverTime?: string;
+    grace?: number;
 }) {
-    const [now, setNow] = useState(Date.now());
+    const [now, setNow] = useState(Date.now);
+    const offset = useMemo(() => (serverTime ? Date.parse(serverTime) - Date.now() : 0), [serverTime]);
     useEffect(() => {
-        setNow(Date.now());
-        const timer = setInterval(() => setNow(Date.now()), 15000);
-        return () => clearInterval(timer);
-    }, [due]);
+        if (!due) return;
+        const tick = () => setNow(Date.now());
+        tick();
+        const timer = window.setInterval(tick, live ? 250 : 15000);
+        document.addEventListener("visibilitychange", tick);
+        return () => {
+            window.clearInterval(timer);
+            document.removeEventListener("visibilitychange", tick);
+        };
+    }, [due, live, serverTime]);
     if (!due) return null;
-    const left = Math.max(0, new Date(due).getTime() - now);
+    const left = Math.max(0, Date.parse(due) - now - offset);
+    const seconds = Math.ceil(left / 1000);
+    const reserve = live && seconds <= grace;
     const minutes = Math.ceil(left / 60000);
-    const remaining =
-        minutes >= 60
-            ? `${Math.floor(minutes / 60)}h ${minutes % 60}m`
-            : `${minutes}m`;
+    const display = reserve ? seconds : seconds - grace;
+    const remaining = live
+        ? Math.floor(display / 60) + ":" + String(display % 60).padStart(2, "0")
+        : minutes >= 60
+          ? Math.floor(minutes / 60) + "h " + (minutes % 60) + "m"
+          : minutes + "m";
     return (
         <time
-            className={`deadline ${left < 3600000 ? "urgent" : ""}`}
+            role="timer"
+            aria-live="off"
+            className={
+                "deadline" +
+                (live ? " live-clock" : "") +
+                ((live ? reserve : minutes < 60) ? " urgent" : "")
+            }
             dateTime={due}
-            title={new Date(due).toLocaleString()}
+            title={
+                live
+                    ? "Includes " + grace + " seconds of grace after the main timer."
+                    : new Date(due).toLocaleString()
+            }
         >
-            {left === 0
-                ? "Deadline reached · checking result"
-                : `${prefix} in ${remaining}`}
+            {!left
+                ? "Checking result…"
+                : live
+                  ? (reserve ? "Grace " : "") + remaining
+                  : prefix + " in " + remaining}
         </time>
     );
 }

@@ -21,6 +21,7 @@ export APP_KEY="base64:$("$php_bin" -r 'echo base64_encode(random_bytes(32));')"
 touch "$DB_DATABASE"
 "$php_bin" artisan migrate --force --quiet
 "$php_bin" artisan db:seed --class=DemoSeeder --quiet
+"$php_bin" tests/browser/players.php
 cd public
 "$php_bin" -S "127.0.0.1:$port" ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php > "$scratch/server.log" 2>&1 &
 server="$!"

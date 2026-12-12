@@ -101,7 +101,7 @@ export default function ReplayArchive() {
                         <h2>No matches yet</h2>
                         <p>Finished games will appear here, ready to replay.</p>
                         <Link className="button" href="/">
-                            Back to arena
+                            Back to lobby
                         </Link>
                     </div>
                 )}

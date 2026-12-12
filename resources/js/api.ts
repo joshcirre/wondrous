@@ -44,7 +44,8 @@ export function subscribe(topic: string, onUpdate: () => void, onConnected?: () 
             if (!echo) return;
             const lobby = topic === "lobby";
             const channel = lobby ? echo.channel(topic) : echo.private(topic);
-            channel.listen(lobby ? ".lobby.updated" : ".game.updated", onUpdate);
+            const event = lobby ? ".lobby.updated" : topic.startsWith("queue.") ? ".queue.changed" : ".game.updated";
+            channel.listen(event, onUpdate);
             if (onConnected) channel.subscribed(onConnected);
             leave = () => echo.leave(topic);
         })

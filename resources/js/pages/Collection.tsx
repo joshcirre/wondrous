@@ -1,275 +1,225 @@
-import Dialog from "../components/Dialog";
 import { Head, router, usePage } from "@inertiajs/react";
 import { useState } from "react";
-import { SparklesIcon, CheckIcon, XMarkIcon } from "@heroicons/react/16/solid";
-import Shell, { Eyebrow, ErrorBanner } from "../components/Shell";
-import CharacterCard, { Portrait } from "../components/CharacterCard";
+import { CheckIcon } from "@heroicons/react/20/solid";
+import Shell from "../components/Shell";
+import { Emblem, portrait } from "../court/Art";
+import { Overlay } from "../court/Panels";
+import { roles } from "../court/Orders";
 import { api, errorMessage } from "../api";
 import type { Shared } from "../types";
+
 export default function Collection() {
-    const props = usePage<Shared & { owned: string[]; loadout: string[] }>()
-        .props;
-    const { catalog } = props;
-    const [owned, setOwned] = useState(props.owned);
-    const [loadout, setLoadout] = useState(props.loadout);
-    const [filter, setFilter] = useState("All champions");
+    const { auth, catalog, owned, loadout, progression } = usePage<
+        Shared & { owned: string[]; loadout: string[] }
+    >().props;
+    const [collection, setCollection] = useState(owned);
+    const [crowns, setCrowns] = useState(auth.user!.currency);
+    const [order, setOrder] = useState(loadout);
+    const [filter, setFilter] = useState("Specialists");
+    const [selected, select] = useState("");
+    const [recruited, setRecruited] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
-    const [reveal, setReveal] = useState<{
-        character_id: string;
-        duplicate: boolean;
-    } | null>(null);
-    const [inspect, setInspect] = useState<string | null>(null);
-    const [saved, setSaved] = useState(false);
-    async function summon() {
+    const champion = catalog[selected];
+    const specialists = Object.values(catalog).filter((c) => !c.standard);
+    const preferred = (id: string) => order.includes(id);
+    const inWarband = (id: string) => catalog[id].standard || collection.includes(id);
+    function dismiss() {
+        if (busy) return;
+        select("");
+        setError("");
+        setRecruited("");
+    }
+    async function recruit() {
+        if (busy) return;
         setBusy(true);
         setError("");
         try {
-            const r = await api.post("/collection/pull");
-            setOwned(r.data.owned);
-            setReveal(r.data);
-            router.reload({ only: ["auth"] });
+            const { data } = await api.post("/collection/recruit", { character_id: selected });
+            setCollection(data.owned);
+            setCrowns(data.currency);
+            setRecruited(data.character_id);
+            router.reload({ only: ["auth", "owned"] });
         } catch (e) {
             setError(errorMessage(e));
         } finally {
             setBusy(false);
         }
     }
-    function toggle(id: string) {
-        setSaved(false);
-        setLoadout((current) =>
-            current.includes(id)
-                ? current.filter((c) => c !== id)
-                : current.length < 4
-                  ? [...current, id]
-                  : current,
+    function save(next: string[]) {
+        if (busy) return;
+        setBusy(true);
+        setError("");
+        router.post(
+            "/collection/loadout",
+            { cards: next },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setOrder(next);
+                    select("");
+                    setRecruited("");
+                },
+                onError: () => setError("Couldn’t save your draft. Please try again."),
+                onFinish: () => setBusy(false),
+            },
         );
     }
-    const chars = Object.values(catalog).filter(
-        (c) =>
-            filter === "All champions" ||
-            (filter === "Shared roster" && c.standard) ||
-            (filter === "Specialists" && !c.standard) ||
-            (filter === "Owned" && (c.standard || owned.includes(c.id))),
+    const list = Object.values(catalog).filter(
+        (c) => filter === "All" || (filter === "Specialists" ? !c.standard : inWarband(c.id)),
     );
-    if (!props.progression?.unlocks.loadouts) {
-        return (
-            <Shell>
-                <Head title="Your warband" />
-                <div className="page-heading">
-                    <div>
-                        <h1>Your warband</h1>
-                        <p className="muted">
-                            {props.progression?.hints.loadouts}
-                        </p>
-                    </div>
-                </div>
-            </Shell>
-        );
-    }
     return (
         <Shell>
             <Head title="Your warband" />
-            <div className="page-heading">
-                <div>
-                    <h1>Your warband</h1>
-                    <p className="muted">
-                        Master their strengths. Know their counters. Choose your
-                        company.
-                    </p>
+            <header className="identity-header">
+                <h1>Your warband</h1>
+                <div className="rank-sign">
+                    <Emblem name="crown" />
+                    <strong>{crowns} crowns</strong>
+                    <span>
+                        {collection.length} of {specialists.length} specialists
+                    </span>
                 </div>
-                <div className="collection-total">
-                    <strong>
-                        {8 + owned.length}
-                        <span> / 12</span>
-                    </strong>
-                    <small>Champions in your collection</small>
-                </div>
-            </div>
-            <section className="collection-top">
-                <div className="loadout-panel">
-                    <div className="section-heading">
+            </header>
+            {!progression?.unlocks.loadouts ? (
+                <p>{progression?.hints.loadouts}</p>
+            ) : (
+                <>
+                    <div className="preferences-row">
                         <div>
-                            <Eyebrow>Your draft preferences</Eyebrow>
                             <h2>Draft preferences</h2>
+                            <p>
+                                Your first choice always appears in a casual opening. Others appear more
+                                often. Ranked uses equal odds for everyone.
+                            </p>
                         </div>
+                        <div className="preference-slots">
+                            {specialists.map((_, i) =>
+                                order[i] ? (
+                                    <button
+                                        key={i}
+                                        type="button"
+                                        disabled={busy}
+                                        aria-label={
+                                            "Remove " + catalog[order[i]].name + " from preferences"
+                                        }
+                                        onClick={() => save(order.filter((_, index) => index !== i))}
+                                    >
+                                        <img src={portrait(order[i])} alt="" />
+                                    </button>
+                                ) : (
+                                    <span key={i}>{i + 1}</span>
+                                ),
+                            )}
+                        </div>
+                    </div>
+                    <div className="roster-filters" role="group" aria-label="Show champions">
+                        {["Specialists", "Owned", "All"].map((name) => (
+                            <button
+                                type="button"
+                                key={name}
+                                aria-pressed={name === filter}
+                                onClick={() => setFilter(name)}
+                            >
+                                {name}
+                            </button>
+                        ))}
+                    </div>
+                    {error && !selected && (
+                        <p role="alert" className="entry-errors">
+                            {error}
+                        </p>
+                    )}
+                    <div className="roster">
+                        {list.map((c) => (
+                            <button key={c.id} type="button" onClick={() => select(c.id)}>
+                                <img src={portrait(c.id)} alt="" loading="lazy" />
+                                <strong>{c.name}</strong>
+                                <small>{roles[c.id].split(" · ")[1]}</small>
+                                <span>
+                                    {c.standard ? (
+                                        "Standard"
+                                    ) : preferred(c.id) ? (
+                                        "Preferred · " + (order.indexOf(c.id) + 1)
+                                    ) : inWarband(c.id) ? (
+                                        "Owned"
+                                    ) : (
+                                        <>
+                                            <Emblem name="crown" />
+                                            Recruit · 100
+                                        </>
+                                    )}
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                    <p className="roster-tip">
+                        Try any specialist on loan. Keep one after a qualifying win or recruit one here.
+                    </p>
+                </>
+            )}
+            {champion && (
+                <Overlay label={champion.name} close={dismiss}>
+                    <img className="recruit-portrait" src={portrait(selected)} alt="" />
+                    <p>{roles[selected]}</p>
+                    <p>
+                        <strong>{champion.skill.name}</strong> · {champion.skill.description}
+                    </p>
+                    <p>
+                        {champion.hp} HP · {champion.attack} attack · {champion.move} move ·{" "}
+                        {champion.block}% front block
+                    </p>
+                    {error && (
+                        <p role="alert" className="entry-errors">
+                            {error}
+                        </p>
+                    )}
+                    {selected === recruited && (
+                        <p role="status">{champion.name} joined your warband!</p>
+                    )}
+                    {!inWarband(selected) ? (
+                        <>
+                            <button
+                                className="game-button go"
+                                type="button"
+                                disabled={busy || crowns < 100}
+                                onClick={() => void recruit()}
+                            >
+                                <Emblem name="crown" />
+                                Recruit for 100 crowns
+                            </button>
+                            <p>
+                                {crowns < 100
+                                    ? "You need " + (100 - crowns) + " more crowns."
+                                    : "You have " + crowns + " crowns."}
+                            </p>
+                        </>
+                    ) : !champion.standard ? (
                         <button
+                            className="game-button"
                             type="button"
-                            className="button small"
+                            disabled={busy}
                             onClick={() =>
-                                router.post(
-                                    "/collection/loadout",
-                                    { cards: loadout },
-                                    {
-                                        preserveScroll: true,
-                                        onSuccess: () => setSaved(true),
-                                    },
+                                save(
+                                    preferred(selected)
+                                        ? order.filter((id) => id !== selected)
+                                        : [...order, selected],
                                 )
                             }
                         >
-                            {saved ? (
+                            {preferred(selected) ? (
+                                "Remove preference"
+                            ) : (
                                 <>
                                     <CheckIcon />
-                                    Saved
+                                    Prefer in casual draft
                                 </>
-                            ) : (
-                                "Save preferences"
                             )}
                         </button>
-                    </div>
-                    <p>
-                        Prioritize up to four owned specialists. Your first
-                        choice appears in your opening offer. Every player still
-                        draws from the same full roster.
-                    </p>
-                    <div className="loadout-slots">
-                        {Array.from({ length: 4 }, (_, i) =>
-                            loadout[i] ? (
-                                <button
-                                    type="button"
-                                    key={i}
-                                    title={`Remove ${catalog[loadout[i]].name}`}
-                                    onClick={() => toggle(loadout[i])}
-                                >
-                                    <Portrait id={loadout[i]} />
-                                    <span>{catalog[loadout[i]].name}</span>
-                                    <XMarkIcon />
-                                </button>
-                            ) : (
-                                <div key={i}>
-                                    <span>＋</span>Preference {i + 1}
-                                </div>
-                            ),
-                        )}
-                    </div>
-                    <p className="hint">
-                        Select an owned specialist below to add it. No permanent
-                        stat upgrades.
-                    </p>
-                </div>
-                <aside className="summon-panel">
-                    <SparklesIcon />
-                    <Eyebrow>Answer the calling</Eyebrow>
-                    <h2>Summon a specialist</h2>
-                    <p>
-                        Open a summon to keep a specialist. Each has a 25%
-                        chance; duplicates return 40 crowns.
-                    </p>
-                    <button
-                        type="button"
-                        className="button primary full"
-                        disabled={
-                            busy || (props.auth.user?.currency || 0) < 100
-                        }
-                        onClick={summon}
-                    >
-                        <SparklesIcon />
-                        {busy ? "Calling a champion…" : "Summon · 100 crowns"}
-                    </button>
-                    <small>
-                        Earn 100 crowns for a win, 30 for a loss.
-                        <br />
-                        Requires at least eight battle turns.
-                    </small>
-                </aside>
-            </section>
-            <ErrorBanner message={error} />
-            <div className="collection-filter">
-                <div className="tabs">
-                    {[
-                        "All champions",
-                        "Shared roster",
-                        "Specialists",
-                        "Owned",
-                    ].map((f) => (
-                        <button
-                            type="button"
-                            className={filter === f ? "active" : ""}
-                            key={f}
-                            onClick={() => setFilter(f)}
-                        >
-                            {f}
-                        </button>
-                    ))}
-                </div>
-                <p>{chars.length} champions</p>
-            </div>
-            <div className="collection-grid">
-                {chars.map((c) => (
-                    <div key={c.id} className="collection-item">
-                        <CharacterCard
-                            character={c}
-                            tag={
-                                c.standard
-                                    ? "Always available"
-                                    : owned.includes(c.id)
-                                      ? "In your collection"
-                                      : "Available as a match loan"
-                            }
-                            onClick={() => setInspect(c.id)}
-                        />
-                        {!c.standard && owned.includes(c.id) && (
-                            <button
-                                type="button"
-                                className={`button small full ${loadout.includes(c.id) ? "chosen" : ""}`}
-                                onClick={() => toggle(c.id)}
-                                disabled={
-                                    !loadout.includes(c.id) &&
-                                    loadout.length >= 4
-                                }
-                            >
-                                {loadout.includes(c.id)
-                                    ? "✓ Preferred in draft"
-                                    : "+ Add to draft preferences"}
-                            </button>
-                        )}
-                    </div>
-                ))}
-            </div>
-            {(reveal || inspect) && (
-                <Dialog
-                    className="card-modal"
-                    label={reveal ? "Summon revealed" : "Champion details"}
-                    onClose={() => {
-                        setReveal(null);
-                        setInspect(null);
-                    }}
-                >
-                    <button
-                        type="button"
-                        className="icon-button modal-close"
-                        aria-label="Close champion details"
-                        onClick={() => {
-                            setReveal(null);
-                            setInspect(null);
-                        }}
-                    >
-                        <XMarkIcon />
-                    </button>
-                    <Eyebrow>
-                        {reveal
-                            ? reveal.duplicate
-                                ? "A familiar ally · 40 crowns returned"
-                                : "A champion answers your call"
-                            : "Know your champion"}
-                    </Eyebrow>
-                    <CharacterCard
-                        character={catalog[reveal?.character_id || inspect!]}
-                    />
-                    <p>{catalog[reveal?.character_id || inspect!].passive}</p>
-                    <button
-                        type="button"
-                        className="button primary full"
-                        onClick={() => {
-                            setReveal(null);
-                            setInspect(null);
-                        }}
-                    >
-                        {reveal
-                            ? "Welcome to the warband"
-                            : "Back to collection"}
-                    </button>
-                </Dialog>
+                    ) : (
+                        <p>Available to every player.</p>
+                    )}
+                </Overlay>
             )}
         </Shell>
     );

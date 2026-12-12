@@ -1,0 +1,176 @@
+.ready-check {
+    margin: auto;
+    width: min(398px, calc(100% - 36px));
+    padding: 26px 24px 14px;
+    border: 3px solid transparent;
+    border-radius: 22px;
+    background:
+        linear-gradient(145deg, #273e5b, #13253e 65%, #101a2d) padding-box,
+        var(--leaf-gold) border-box;
+    box-shadow:
+        inset 0 0 0 2px #0b1529,
+        0 0 0 3px #291813,
+        0 6px 0 3px #795031,
+        0 9px 0 3px #211413,
+        0 24px 48px #030717b0;
+    max-height: calc(100dvh - 44px);
+    text-align: center;
+    overflow: auto;
+}
+.ready-check::backdrop {
+    background: #080f23bf;
+    backdrop-filter: blur(5px);
+}
+.ready-check h2 {
+    margin-top: 18px;
+    padding: 0;
+}
+.ready-check p {
+    font-size: 16px;
+    font-weight: 750;
+}
+.ready-check .ready-pace {
+    margin-top: 5px;
+    color: #c0d7f4;
+    font-size: 14px;
+}
+.ready-check .ready-clock {
+    margin: 14px auto 20px;
+    max-width: 220px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+}
+.ready-clock progress {
+    height: 10px;
+    width: 100%;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #0c182b;
+    accent-color: #ffcf6d;
+}
+.ready-clock progress::-webkit-progress-bar {
+    background: #0c182b;
+}
+.ready-clock progress::-webkit-progress-value {
+    background: linear-gradient(#ffe8aa, #fbb23a);
+}
+.ready-check .quiet-cancel {
+    margin-top: 10px;
+}
+.quiet-cancel {
+    min-height: 44px;
+    color: #deebff;
+    font-weight: 800;
+    padding: 4px 16px;
+}
+.duel-emblems {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 6px 0;
+}
+.duel-emblems > div {
+    position: relative;
+    display: grid;
+    place-items: center;
+    border: 2px solid transparent;
+    border-radius: 50%;
+    background:
+        radial-gradient(ellipse at 50% 80%, #642942, #281f32) padding-box,
+        var(--leaf-gold) border-box;
+    box-shadow:
+        0 0 0 2px #0e1221,
+        0 4px 0 2px #0b1627;
+    width: 78px;
+    aspect-ratio: 1;
+}
+.duel-emblems > div > img:first-child {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    position: absolute;
+    border-radius: 50%;
+    background: #254572;
+}
+.duel-emblems > div > .emblem {
+    width: 32px;
+    height: 34px;
+    position: absolute;
+    bottom: -7px;
+    right: -9px;
+    filter: drop-shadow(0 2px 1px #0d152d);
+}
+.duel-emblems > .emblem {
+    width: 44px;
+    height: 44px;
+}
+.duel-emblems strong {
+    font: 800 44px/1 var(--story);
+    color: var(--paper);
+}
+@media (prefers-reduced-motion: no-preference) {
+    .duel-emblems:not(.found) strong {
+        animation: seeking 1.9s ease-in-out infinite;
+    }
+    @keyframes seeking {
+        50% {
+            opacity: 0.47;
+            transform: translateY(-3px);
+        }
+    }
+    .ready-check[open] {
+        animation: proposed 0.23s cubic-bezier(0.16, 0.78, 0.26, 1);
+    }
+    @keyframes proposed {
+        from {
+            opacity: 0;
+            transform: translateY(8px) scale(0.97);
+        }
+    }
+}
+.live-clock {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: #fff1b7;
+    font-weight: 900;
+    line-height: 1.2;
+}
+.live-clock.urgent,
+.match-ribbon-group .live-clock.urgent {
+    color: #ffebe1;
+    background: #7e2d23;
+    border-radius: 7px;
+    padding-inline: 9px;
+}
+.duel-reward,
+.duel-reward span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    font-weight: 800;
+}
+.duel-reward {
+    font-size: 18px;
+    gap: 14px;
+    color: var(--paper);
+}
+.duel-reward strong {
+    font: 800 25px var(--story);
+    color: #ffdd83;
+}
+.duel-reward .emblem {
+    width: 26px;
+}
+.play-again {
+    width: 100%;
+}
+.play-again p {
+    font-size: 14px;
+    margin-top: 14px;
+}

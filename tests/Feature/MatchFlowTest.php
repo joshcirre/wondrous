@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Game\GameEngine;
 use App\Models\Game;
 use App\Models\User;
+use App\Services\MatchService;
 use App\States\MatchState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +27,7 @@ class MatchFlowTest extends TestCase
 
     private function createMatch(User $host): Game
     {
-        $response = $this->actingAs($host)->postJson('/games', ['name' => 'Test arena', 'ranked' => true])->assertCreated();
+        $response = $this->actingAs($host)->postJson('/games', ['name' => 'Test arena', 'ranked' => false])->assertCreated();
 
         return Game::where('code', $response->json('code'))->firstOrFail();
     }
@@ -41,8 +42,8 @@ class MatchFlowTest extends TestCase
 
     private function deployment(User $host, User $guest): Game
     {
-        $game = $this->createMatch($host);
-        $this->act($game, $guest, 'join');
+        $this->ensureProgressionUnlocked($guest);
+        $game = DB::transaction(fn () => app(MatchService::class)->paired($host, $guest, 'ranked', null));
         for ($i = 0; $i < 12; $i++) {
             $player = $game->state['turn_player_id'] === $host->id ? $host : $guest;
             $this->act($game, $player, 'draft', ['character_id' => $game->state['offers'][$player->id][0]]);
@@ -160,18 +161,23 @@ class MatchFlowTest extends TestCase
         $this->actingAs($host)->postJson('/games/'.$game->code.'/claim', ['character_id' => 'revenant'])->assertUnprocessable();
     }
 
-    public function test_collection_duplicate_refund_and_loadout_validation(): void
+    public function test_recruiting_a_specific_specialist_charges_once_and_validates_draft_preferences(): void
     {
         [$host] = $this->users();
-        $host->forceFill(['currency' => 200, 'collection' => ['pyromancer', 'frostweaver', 'druid', 'revenant']])->save();
-        $response = $this->actingAs($host)->postJson('/collection/pull')->assertOk()->assertJsonPath('duplicate', true)->assertJsonPath('currency', 140);
-        self::assertCount(4, $response->json('owned'));
-        $this->postJson('/collection/loadout', ['cards' => ['druid', 'revenant']])->assertRedirect();
+        $host->forceFill(['currency' => 150, 'collection' => ['druid']])->save();
+        $this->actingAs($host)->postJson('/collection/recruit', ['character_id' => 'warden'])->assertUnprocessable();
+        $this->postJson('/collection/recruit')->assertUnprocessable();
+        $this->postJson('/collection/recruit', ['character_id' => 'revenant'])->assertOk()
+            ->assertJsonPath('owned', ['druid', 'revenant'])->assertJsonPath('currency', 50);
+        $this->postJson('/collection/recruit', ['character_id' => 'revenant'])->assertUnprocessable();
+        $this->assertDatabaseCount('reward_transactions', 1);
+        $this->assertDatabaseHas('reward_transactions', ['user_id' => $host->id, 'kind' => 'recruit', 'amount' => -100]);
+        $this->actingAs($host->refresh())->postJson('/collection/loadout', ['cards' => ['druid', 'revenant']])->assertRedirect();
         self::assertSame(['druid', 'revenant'], $host->fresh()->loadout);
         $this->postJson('/collection/loadout', ['cards' => ['warden']])->assertUnprocessable();
         $this->postJson('/collection/loadout', ['cards' => ['druid', 'druid']])->assertUnprocessable();
-        $host->forceFill(['currency' => 20])->save();
-        $this->postJson('/collection/pull')->assertUnprocessable();
+        $this->postJson('/collection/recruit', ['character_id' => 'frostweaver'])->assertUnprocessable();
+        self::assertSame(50, $host->fresh()->currency);
     }
 
     public function test_guest_cannot_create_game_and_registration_login_logout_work(): void
@@ -200,6 +206,10 @@ class MatchFlowTest extends TestCase
         $this->actingAs($host)->postJson('/broadcasting/auth', $request)->assertOk()->assertJsonStructure(['auth']);
         $this->actingAs($guest)->postJson('/broadcasting/auth', $request)->assertOk();
         $this->actingAs(User::factory()->create())->postJson('/broadcasting/auth', $request)->assertForbidden();
+
+        $request['channel_name'] = 'private-queue.'.$host->id;
+        $this->actingAs($host)->postJson('/broadcasting/auth', $request)->assertOk()->assertJsonStructure(['auth']);
+        $this->actingAs($guest)->postJson('/broadcasting/auth', $request)->assertForbidden();
     }
 
     public function test_rejected_commands_leave_projection_and_event_history_unchanged(): void
@@ -212,7 +222,7 @@ class MatchFlowTest extends TestCase
         self::assertSame($version, $game->fresh()->version);
         $this->assertDatabaseCount('game_records', $version);
         $this->assertDatabaseCount('verb_events', $version);
-        $this->actingAs($host)->postJson('/games', ['name' => 'Another arena', 'ranked' => true])->assertUnprocessable();
+        $this->actingAs($host)->postJson('/games', ['name' => 'Another arena', 'ranked' => false])->assertUnprocessable();
         self::assertSame(1, Game::where('phase', '!=', 'finished')->count());
     }
 

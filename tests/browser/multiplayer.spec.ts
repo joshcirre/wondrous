@@ -81,8 +81,7 @@ test("two players can join by invitation, draft, arrange hidden teams and exchan
     for (const p of [page, rival, late]) p.on("pageerror", (e) => errors.push(e.message));
     try {
         await signIn(page, "rowan");
-        await key(page, "Multiplayer").click();
-        await key(page, "Host a match").click();
+        await key(page, "Play a friend").click();
         await key(page, "Create invitation").click();
         await expect(page.locator(".invite-pin")).toHaveText(/^[A-Z0-9]{6}$/);
         await capture(page, "invite");
@@ -107,7 +106,7 @@ test("two players can join by invitation, draft, arrange hidden teams and exchan
         expect(closed?.status()).toBe(403);
         await expect(late.getByRole("heading", { name: "Match unavailable" })).toBeVisible();
         await expect(late.locator(".war-table")).toHaveCount(0);
-        await late.getByRole("link", { name: "Back to arena" }).click();
+        await late.getByRole("link", { name: "Back to lobby" }).click();
         await expect(late.locator(".play-menu")).toBeVisible();
         for (let i = 0; i < 12; i++) {
             const p = i % 2 ? rival : page;
@@ -249,11 +248,11 @@ test("saved practice resumes at the current step and can be reviewed", async ({ 
     await key(page, "Use the illustrated board").click();
     await expect(page.locator(".review-action h2")).toHaveText("Basic attack");
     await page.getByRole("link", { name: "Match result" }).click();
-    await page.getByRole("link", { name: "Back to arena" }).click();
+    await page.getByRole("link", { name: "Back to lobby" }).click();
     await key(page, "Play the computer").click();
     await ready(page, "deploy");
     await resign(page, true);
-    await page.getByRole("link", { name: "Back to arena" }).click();
+    await page.getByRole("link", { name: "Back to lobby" }).click();
     await key(page, "Play the computer").click();
     await expect(page.locator(".wide-picks button")).toHaveCount(12);
     await capture(page, "solo-draft");

@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api, subscribe } from "../api";
 import { ArrowRightIcon, CheckIcon, ClipboardIcon } from "@heroicons/react/20/solid";
 import { Link } from "@inertiajs/react";
 import type { Game, Catalog } from "../types";
 import type { Command } from "./useMatch";
 import { roles } from "./Orders";
 import { art, Emblem, Gilt } from "./Art";
+import { useQueue } from "./Queue";
 import Deadline from "../components/Deadline";
 
 export default function Prepare({
@@ -37,7 +39,7 @@ export default function Prepare({
                         : game.time_control === "correspondence"
                           ? "24 hours per turn"
                           : "Friendly match"}{" "}
-                    · Hosted by {state.players[0].name}
+                    · {state.players[0].name}
                 </p>
                 {mine ? (
                     <>
@@ -78,7 +80,7 @@ export default function Prepare({
                         </button>
                     </>
                 )}
-                <Link href="/">Back to arena</Link>
+                <Link href="/">Back to lobby</Link>
             </Gilt>
         );
 
@@ -118,7 +120,13 @@ export default function Prepare({
                         ? "Pick " + Math.min(own.length + 1, 6) + " of 6"
                         : "Plan your next pick."}
                 </p>
-                <Deadline due={game.turn_due_at} prefix="Pick" />
+                <Deadline
+                    due={game.turn_due_at}
+                    prefix="Pick"
+                    live={!!state.matchmaking}
+                    serverTime={game.server_time}
+                    grace={state.matchmaking?.grace}
+                />
             </div>
             <div className="lineups">
                 {lineup(own, false)}
@@ -172,7 +180,76 @@ export default function Prepare({
     );
 }
 
+function Rematch({ game, viewer }: { game: Game; viewer: number }) {
+    const queue = useQueue();
+    const [invited, setInvited] = useState(false);
+    const other = game.state.players.find((p) => p.id !== viewer);
+    useEffect(() => {
+        if (queue.ticket) return;
+        let sequence = 0;
+        const check = async () => {
+            if (document.hidden) return;
+            const request = ++sequence;
+            try {
+                const { data } = await api.get<{ invited: boolean }>(
+                    "/games/" + game.code + "/rematch",
+                    { timeout: 4000 },
+                );
+                if (sequence === request) setInvited(data.invited);
+            } catch {
+                if (sequence === request) setInvited(false);
+            }
+        };
+        const leave = subscribe("game." + game.id, check, check);
+        const timer = window.setInterval(check, 5000);
+        document.addEventListener("visibilitychange", check);
+        void check();
+        return () => {
+            sequence++;
+            leave?.();
+            window.clearInterval(timer);
+            document.removeEventListener("visibilitychange", check);
+        };
+    }, [game.id, game.code, queue.ticket?.id]);
+    return (
+        <div className="play-again">
+            {queue.ticket ? (
+                <>
+                    <p role="status">
+                        {queue.ticket.pool === "rematch"
+                            ? "Waiting for your opponent…"
+                            : "Finding a match…"}
+                    </p>
+                    <button
+                        type="button"
+                        disabled={queue.busy}
+                        onClick={() => void queue.cancel()}
+                        className="quiet-cancel"
+                    >
+                        Cancel search
+                    </button>
+                </>
+            ) : (
+                <>
+                    {invited && <p role="status">{other?.name} wants a rematch.</p>}
+                    <button
+                        type="button"
+                        disabled={queue.busy}
+                        className={"game-button" + (invited ? " sun" : "")}
+                        onClick={() => void queue.search("rematch", game.code)}
+                    >
+                        {invited ? "Accept rematch" : "Rematch"}
+                    </button>
+                    <p>Swap sides · Same offers · Unrated</p>
+                </>
+            )}
+            {queue.error && <p role="alert">{queue.error}</p>}
+        </div>
+    );
+}
+
 export function Result({
+    tryTurn,
     game,
     viewer,
     command,
@@ -184,6 +261,7 @@ export function Result({
     viewer: number;
     command: Command;
     guest: boolean;
+    tryTurn?: () => void;
     locked: boolean;
     catalog: Catalog;
 }) {
@@ -208,7 +286,7 @@ export function Result({
                 <h1>
                     {state.winner_id == null
                         ? state.finish_reason === "resign"
-                            ? "Arena closed"
+                            ? "Invitation cancelled"
                             : "Draw"
                         : won
                           ? "Victory!"
@@ -228,12 +306,31 @@ export function Result({
             {state.finish_reason === "elimination" && state.deciding?.lesson && (
                 <p>{state.deciding.lesson.text}</p>
             )}
-            {!practice && reward && (
-                <p>
-                    {reward.currency > 0 && "+" + reward.currency + " crowns "}
-                    {game.ranked &&
-                        (reward.rating_delta > 0 ? "+" : "") + reward.rating_delta + " rating"}
-                </p>
+            {tryTurn && (
+                <button className="game-button sun" type="button" onClick={tryTurn}>
+                    <Emblem name="compass" />
+                    Try that turn
+                </button>
+            )}
+            {!practice && reward && (!!reward.currency || game.ranked) && (
+                <div className="duel-reward">
+                    {game.ranked && (
+                        <strong>
+                            {reward.rating !== undefined && reward.rating + " Elo · "}
+                            {reward.rating_delta > 0 ? "+" : ""}
+                            {reward.rating_delta}
+                            {reward.rating === undefined && " Elo"}
+                        </strong>
+                    )}
+                    {reward.currency > 0 && (
+                        <span>
+                            <Emblem name="crown" />+{reward.currency} crowns
+                        </span>
+                    )}
+                </div>
+            )}
+            {!practice && game.time_control === "live" && state.players.length === 2 && (
+                <Rematch game={game} viewer={viewer} />
             )}
             {!practice &&
                 won &&
@@ -271,8 +368,8 @@ export function Result({
                 </>
             ) : (
                 <>
-                    <Link href="/" className="game-button go">
-                        Back to arena
+                    <Link href={game.ranked ? "/?mode=ranked" : "/"} className="game-button go">
+                        Back to lobby
                     </Link>
                     <Link href={"/games/" + game.code + "/replay"}>Review match</Link>
                 </>

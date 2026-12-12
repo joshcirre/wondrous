@@ -149,7 +149,13 @@ export function TurnBanner({
                 <Emblem name="red" />
             </div>
             {game.turn_due_at && (
-                <Deadline due={game.turn_due_at} prefix={deployment ? "Lock" : "Play"} />
+                <Deadline
+                    due={game.turn_due_at}
+                    prefix={deployment ? "Lock" : "Play"}
+                    live={!!state.matchmaking}
+                    serverTime={game.server_time}
+                    grace={state.matchmaking?.grace}
+                />
             )}
         </div>
     );

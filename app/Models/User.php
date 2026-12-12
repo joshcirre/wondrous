@@ -47,6 +47,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'collection' => 'array', 'loadout' => 'array',
+            'ranked_games' => 'integer', 'ranked_wins' => 'integer',
             'rating' => 'integer', 'currency' => 'integer', 'wins' => 'integer', 'losses' => 'integer',
         ];
     }

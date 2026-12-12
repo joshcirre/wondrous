@@ -33,6 +33,8 @@ export type User = {
     id: number;
     name: string;
     rating: number;
+    ranked_games: number;
+    ranked_wins: number;
     currency: number;
     wins: number;
     losses: number;
@@ -137,6 +139,8 @@ export type GameEventFrame = GameEvent & { version: number; index: number };
 export type State = {
     guard?: { step: number; cap: number };
     rules?: { rear_hits: boolean; ally_pass: boolean };
+    matchmaking?: { pool: "ranked" | "casual" | "rematch"; grace: number; draft: number; deployment: number; battle: number };
+    ratings?: Record<string, number>;
     phase: "lobby" | "draft" | "deployment" | "battle" | "finished";
     players: { id: number; name: string }[];
     host_id: number;
@@ -171,7 +175,7 @@ export type State = {
     log: { turn: number; text: string }[];
     events?: GameEvent[];
     reward_candidates: Record<string, string[]>;
-    rewards?: Record<string, { currency: number; rating_delta: number }>;
+    rewards?: Record<string, { currency: number; rating_delta: number; rating?: number; ranked_games?: number }>;
     scenario?: string;
     lesson_step?: number | null;
     lesson_variant?: string | null;
@@ -233,10 +237,12 @@ export type Game = {
     code: string;
     name: string;
     ranked: boolean;
+    stakes?: { win: number; loss: number };
     mode: "multiplayer" | "practice";
     time_control: "live" | "correspondence";
     reduced_board?: boolean;
     turn_due_at: string | null;
+    server_time?: string;
     version: number;
     state: State;
     options: LegalOptions | null;
@@ -275,6 +281,8 @@ export type Progression = {
 };
 export type Shared = {
     auth: { user: User | null };
+    placements: number;
+    liveClock: { acceptance: number; draft: number; battle: number; deployment: number; grace: number };
     flash?: { message?: string };
     catalog: Catalog;
     status_catalog?: StatusCatalog;

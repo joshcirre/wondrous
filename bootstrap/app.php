@@ -5,6 +5,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -18,6 +19,13 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [HandleInertiaRequests::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
+            if ($request->header('X-Inertia') && $request->is('login', 'register')) {
+                $seconds = (int) ($e->getHeaders()['Retry-After'] ?? 60);
+
+                return to_route('login')->withErrors(['username' => "Too many sign-in attempts. Try again in {$seconds} seconds."]);
+            }
+        });
         $exceptions->render(function (GameRuleException $e, Request $request) {
             return response()->json(['message' => $e->getMessage()], 422);
         });

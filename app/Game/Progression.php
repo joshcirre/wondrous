@@ -23,7 +23,7 @@ final class Progression
 
     public const CORRESPONDENCE_HINT = 'Win a match, or finish 5 matches that last past turn 8, to unlock correspondence.';
 
-    public const LOADOUTS_HINT = 'Loadouts unlock after your third match.';
+    public const LOADOUTS_HINT = 'Draft preferences unlock after two matches.';
 
     public const RANKINGS_HINT = 'Win a match, or finish 5 matches that last past turn 8, to unlock Rankings.';
 
@@ -58,7 +58,7 @@ final class Progression
         $hasWon = false;
         $qualifying = 0;
         if ($user) {
-            $query = Game::query()->where(fn ($q) => $q->where('host_id', $user->id)->orWhere('guest_id', $user->id))->where('phase', 'finished');
+            $query = Game::query()->where(fn ($q) => $q->where('host_id', $user->id)->orWhere('guest_id', $user->id))->where('phase', 'finished')->whereNull('state->rematch_of');
             $finished = (int) (clone $query)->count();
             $hasWon = (clone $query)->where('state->winner_id', $user->id)->exists();
             $qualifying = (int) (clone $query)->where('state->turn_number', '>=', MatchCredit::MIN_TURN)->count();

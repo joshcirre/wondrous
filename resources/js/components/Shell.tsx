@@ -8,23 +8,28 @@ import {
 } from "@heroicons/react/20/solid";
 import type { Shared } from "../types";
 import { Portrait } from "./CharacterCard";
-import { Emblem, Panorama, Wordmark } from "../court/Art";
+import { Emblem, Panorama, Wordmark, type EmblemName } from "../court/Art";
+import { useQueue } from "../court/Queue";
 import { Overlay } from "../court/Panels";
 import "../../css/arena.css";
 
 export function ArenaHeader() {
     const { auth, progression } = usePage<Shared>().props;
     const [open, setOpen] = useState(false);
+    const queue = useQueue();
     const url = usePage().url.split("?")[0];
     const unlocks = progression?.unlocks;
-    const links = [
-        ["/", "Arena"],
-        ...(unlocks?.loadouts ? [["/collection", "Your warband"]] : []),
-        ...(unlocks?.rankings ? [["/rankings", "Rankings"]] : []),
-        ["/replays", "Replays"],
-        ["/guide", "Field guide"],
-        ["/profile", "Profile"],
+    const links: [string, string, EmblemName][] = [
+        ["/", "Lobby", "attack"],
+        ["/profile", "Profile", "blue"],
     ];
+    if (unlocks?.loadouts) links.push(["/collection", "Your warband", "skill"]);
+    if (unlocks?.rankings) links.push(["/rankings", "Rankings", "crown"]);
+    links.push(
+        ["/tactics", "Puzzles", "compass"],
+        ["/replays", "Replays", "move"],
+        ["/guide", "Field guide", "scroll"],
+    );
     const user = auth.user!;
     return (
         <header className="arena-head">
@@ -51,7 +56,7 @@ export function ArenaHeader() {
                         <BookOpenIcon />
                     </Link>
                 ) : (
-                    <Link href="/" className="round-key" aria-label="Arena" title="Arena">
+                    <Link href="/" className="round-key" aria-label="Lobby" title="Lobby">
                         <HomeIcon />
                     </Link>
                 )}
@@ -68,17 +73,33 @@ export function ArenaHeader() {
             </nav>
             {open && (
                 <Overlay label={user.name} close={() => setOpen(false)}>
-                    <nav className="pause-actions" aria-label="Navigation">
-                        {links.map(([href, name]) => (
+                    <div className="player-summary">
+                        <Portrait id={user.avatar_character_id || "warden"} />
+                        <div>
+                            <strong>@{user.username}</strong>
+                            {unlocks?.ranked && (
+                                <span>
+                                    {user.rating} Elo · {user.currency} crowns
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                    <nav className="pause-actions player-navigation" aria-label="Navigation">
+                        {links.map(([href, name, icon]) => (
                             <Link
                                 href={href}
                                 key={href}
                                 onClick={() => setOpen(false)}
                                 aria-current={href === url ? "page" : undefined}
                             >
-                                {name}
+                                <Emblem name={icon} /> {name}
                             </Link>
                         ))}
+                        {queue.ticket && (
+                            <button type="button" onClick={() => void queue.cancel()}>
+                                Cancel search
+                            </button>
+                        )}
                         <button type="button" onClick={() => router.post("/logout")}>
                             <ArrowRightStartOnRectangleIcon />
                             Sign out

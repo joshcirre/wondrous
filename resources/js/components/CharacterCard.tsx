@@ -1,3 +1,4 @@
+import { portrait } from "../court/Art";
 import type { Character } from "../types";
 import {
     HeartIcon,
@@ -14,7 +15,7 @@ export function Portrait({
     return (
         <img
             className={className}
-            src={`/images/court/heroes/${id}.webp`}
+            src={portrait(id)}
             alt=""
             loading="lazy"
         />

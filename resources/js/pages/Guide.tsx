@@ -21,13 +21,13 @@ export default function Guide() {
                     <details>
                         <summary>Moving and blocking</summary>
                         <p>
-                            Move horizontally or vertically through allies to an empty square.
-                            Enemies block your path. Ranged attacks can cross occupied tiles.
+                            Move horizontally or vertically through allies to an empty square. Enemies
+                            block your path. Ranged attacks can cross occupied tiles.
                         </p>
                         <p>
                             Your shield blocks best from the front, half as often from the sides and
-                            never from behind. Rear attacks always hit. The target percentage includes accuracy and
-                            blocking. Armor reduces damage to a minimum of 1.
+                            never from behind. Rear attacks always hit. The target percentage includes
+                            accuracy and blocking. Armor reduces damage to a minimum of 1.
                         </p>
                         <p>
                             Blocking turns you toward the attacker. Each front or side hit that gets
@@ -66,19 +66,29 @@ export default function Guide() {
                     <details>
                         <summary>Multiplayer and rewards</summary>
                         <p>
-                            Live matches have no clock. In correspondence, you have 24 hours for each
-                            pick, your formation and each full turn. If time runs out, you forfeit. If
-                            neither player locks a formation, it’s a draw.
+                            Find match pairs two players. Both have 20 seconds to accept. Each draft
+                            pick has 45 seconds, formation gets 90, and each turn gets 75. A 15-second
+                            grace period follows each clock. Reconnect before it ends to keep playing.
                         </p>
                         <p>
-                            Ranked results change your rating. Once eight battle turns have ended, a
-                            multiplayer win earns 100 crowns and a loss earns 30. The winner can keep
-                            one drafted specialist.
+                            Private live games have no timer. Correspondence allows 24 hours per pick,
+                            formation or turn. Running out of time forfeits the match. If neither player
+                            locks a formation, the game is a draw.
                         </p>
                         <p>
-                            A summon costs 100 crowns. The four specialists have equal odds. A duplicate
-                            gives you 40 crowns. Collection choices influence your draft odds. Every
-                            player uses the same champion stats.
+                            Ranked starts at 1,000 Elo. Once both players accept, resigning or timing
+                            out counts as a loss, even during the draft. A match between equal players
+                            is worth 16 points. Win against a stronger opponent to earn more.
+                        </p>
+                        <p>
+                            After eight completed battle turns, multiplayer wins earn 100 crowns and
+                            losses earn 30. A winner may keep one drafted specialist. Friendly rematches
+                            swap sides and repeat the offers. They award no Elo, champions or crowns.
+                        </p>
+                        <p>
+                            Recruit a specialist of your choice for 100 crowns. Owning champions lets
+                            you favor them in casual drafts. Ranked always uses the same odds for both
+                            players.
                         </p>
                     </details>
                 </section>
@@ -136,7 +146,7 @@ export default function Guide() {
                     </div>
                     {id === "herald" && <p>{c.passive}</p>}
                     <Link href="/" className="game-button go">
-                        Back to arena
+                        Back to lobby
                     </Link>
                 </section>
             </div>

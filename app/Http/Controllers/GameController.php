@@ -19,15 +19,41 @@ class GameController extends Controller
             return Inertia::render('Game', ['game' => $practice->board($request), 'catalog' => CharacterCatalog::all()]);
         }
         $id = $request->user()->id;
-        Game::where(fn ($q) => $q->where('host_id', $id)->orWhere('guest_id', $id))->where('turn_due_at', '<=', now())->where('phase', '!=', 'finished')->get()->each(fn ($g) => $matches->expire($g));
-        $games = Game::where('mode', 'multiplayer')->where('phase', 'lobby')->latest()->limit(30)->get()->map(fn ($g) => ['code' => $g->code, 'name' => $g->name, 'mode' => $g->mode, 'host' => $g->state['players'][0]['name'], 'ranked' => $g->ranked, 'time_control' => $g->time_control, 'created_at' => $g->created_at->diffForHumans()]);
-        $activeGames = Game::where(fn ($q) => $q->where('host_id', $id)->orWhere('guest_id', $id))->where('phase', '!=', 'finished')->latest()->get();
-        $active = $activeGames->first(fn ($g) => $g->mode === 'multiplayer' && $g->time_control === 'live');
-        $activeGames = $activeGames->map(fn ($g) => ['code' => $g->code, 'name' => $g->name, 'mode' => $g->mode, 'time_control' => $g->time_control, 'phase' => $g->phase, 'turn_player_id' => $g->state['turn_player_id'], 'turn_due_at' => $g->turn_due_at?->toISOString(), 'ready' => $g->state['ready'], 'host_id' => $g->host_id, 'players' => $g->state['players']]);
-        $recent = Game::where(fn ($q) => $q->where('host_id', $id)->orWhere('guest_id', $id))->where('phase', 'finished')->latest('updated_at')->limit(5)->get()->map(fn ($g) => ['code' => $g->code, 'name' => $g->name, 'mode' => $g->mode, 'won' => $g->state['winner_id'] === $id, 'ranked' => $g->ranked, 'draw' => $g->state['winner_id'] === null, 'time_control' => $g->time_control]);
-        $firstMatchAvailable = ! Game::where(fn ($q) => $q->where('host_id', $id)->orWhere('guest_id', $id))->where('phase', 'finished')->exists();
+        $mine = Game::where(fn ($q) => $q->where('host_id', $id)->orWhere('guest_id', $id));
+        $open = (clone $mine)->where('phase', '!=', 'finished');
+        $overdue = (clone $open)->where('turn_due_at', '<=', now())->get();
+        if ($overdue->isNotEmpty()) {
+            $overdue->each(fn ($game) => $matches->expire($game));
+            $request->user()->refresh();
+        }
 
-        return Inertia::render('Lobby', ['catalog' => CharacterCatalog::all(), 'games' => $games, 'active' => $active?->code, 'active_games' => $activeGames, 'recent' => $recent, 'first_match_available' => $firstMatchAvailable]);
+        $games = $open->latest()->get();
+        $live = $games->first(fn ($game) => $game->mode === 'multiplayer' && $game->time_control === 'live');
+        $serverTime = now()->toISOString();
+        $active = $games->map(function (Game $game) use ($serverTime) {
+            $state = $game->state;
+
+            return [
+                'code' => $game->code, 'name' => $game->name, 'mode' => $game->mode, 'phase' => $game->phase,
+                'time_control' => $game->time_control, 'turn_due_at' => $game->turn_due_at?->toISOString(),
+                'server_time' => $serverTime, 'turn_player_id' => $state['turn_player_id'],
+                'ready' => $state['ready'], 'host_id' => $game->host_id, 'players' => $state['players'],
+            ];
+        });
+        $recent = $mine->where('phase', 'finished')->latest('updated_at')->orderByDesc('id')->limit(5)->get()
+            ->map(function (Game $game) use ($id) {
+                $winner = $game->state['winner_id'];
+
+                return [
+                    'code' => $game->code, 'name' => $game->name, 'mode' => $game->mode, 'ranked' => $game->ranked,
+                    'won' => $winner === $id, 'draw' => $winner === null, 'time_control' => $game->time_control,
+                ];
+            });
+
+        return Inertia::render('Lobby', [
+            'catalog' => CharacterCatalog::all(), 'active' => $live?->code, 'active_games' => $active,
+            'recent' => $recent, 'first_match_available' => $recent->isEmpty(),
+        ]);
     }
 
     public function practiceState(Request $request, GuestPractice $practice)

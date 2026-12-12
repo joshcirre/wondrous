@@ -9,6 +9,7 @@ import {
     BookOpenIcon,
     ClockIcon,
 } from "@heroicons/react/20/solid";
+import { useQueue } from "./Queue";
 import Dialog from "../components/Dialog";
 import { statusBadgeRow } from "../lib/statusCues";
 import type { Catalog, Game, State, StatusCatalog, Unit } from "../types";
@@ -60,7 +61,10 @@ export function Help({ guard, rules }: Pick<State, "guard" | "rules">) {
                     <Emblem name="attack" />
                     <span>
                         <strong>Attack</strong> Pick a red target. Its percentage shows your chance to
-                        land the hit. {rules?.rear_hits ? "Attacks from behind always hit." : "Attacks from behind bypass blocks."}
+                        land the hit.{" "}
+                        {rules?.rear_hits
+                            ? "Attacks from behind always hit."
+                            : "Attacks from behind bypass blocks."}
                     </span>
                 </li>
                 <li>
@@ -82,8 +86,8 @@ export function Help({ guard, rules }: Pick<State, "guard" | "rules">) {
                 <summary>More tactics and controls</summary>
                 <p>
                     Violet gems show moves that bring a special into range. After attacking in place,
-                    move to a blue square or choose a pose to finish. Attacking or casting costs one turn of rest, or two for Arcane Lance.
-                    Your team regains 5 mana each turn.
+                    move to a blue square or choose a pose to finish. Attacking or casting costs one
+                    turn of rest, or two for Arcane Lance. Your team regains 5 mana each turn.
                 </p>
                 {guard && (
                     <p>
@@ -218,11 +222,17 @@ export default function Panels({
     const close = () => open(null);
     const { state } = game;
     const quick = game.mode === "practice";
-    const exit = quick ? "End practice" : state.phase === "lobby" ? "Close arena" : "Resign match";
+    const rival = state.players.find((p) => p.id !== viewer);
+    const exit = quick
+        ? "End practice"
+        : state.phase === "lobby"
+          ? "Cancel invitation"
+          : "Resign match";
     function confirm(type: string, payload?: Record<string, unknown>) {
         close();
         void command(type, payload);
     }
+    const queue = useQueue();
     if (!modal) return null;
     if (typeof modal === "object") {
         const u = state.units.find((u) => u.id === modal.inspect);
@@ -258,8 +268,8 @@ export default function Panels({
         return (
             <Overlay label="Change facing" close={close}>
                 <p>
-                    Face a threat to block it. {catalog[u.character_id].name} blocks{" "}
-                    {guard.front}% from the front, {guard.side}% from the side and none from behind.
+                    Face a threat to block it. {catalog[u.character_id].name} blocks {guard.front}% from
+                    the front, {guard.side}% from the side and none from behind.
                 </p>
                 <FacingChoices
                     piece={u}
@@ -292,11 +302,29 @@ export default function Panels({
                 <p>
                     {game.name} · {quick ? (guest ? "Guest practice" : "Practice") : game.code}
                 </p>
+                {rival && game.stakes && state.ratings && (
+                    <p>
+                        {rival.name} · {state.ratings[rival.id]} Elo
+                        <br />
+                        Win +{game.stakes.win} · Lose −{game.stakes.loss}
+                    </p>
+                )}
                 <div className="pause-actions">
                     <button type="button" onClick={() => open("help")}>
                         <BookOpenIcon />
                         How to play
                     </button>
+                    {game.mode === "practice" && (
+                        <Link href="/tactics" onClick={close}>
+                            <Emblem name="compass" />
+                            Tactics puzzles
+                        </Link>
+                    )}
+                    {queue.ticket && (
+                        <button type="button" onClick={() => void queue.cancel()}>
+                            Cancel search
+                        </button>
+                    )}
                     <button type="button" onClick={() => open("history")}>
                         <ClockIcon />
                         Battle log
@@ -355,7 +383,7 @@ export default function Panels({
                 )}
                 <Link href={guest ? "/login" : "/"} className="game-button">
                     <ArrowLeftIcon />
-                    {guest ? "Sign in or register" : "Back to arena"}
+                    {guest ? "Sign in or register" : "Back to lobby"}
                 </Link>
             </Overlay>
         );
@@ -374,7 +402,9 @@ export default function Panels({
                         ? "Your match will be saved as a replay."
                         : state.phase === "lobby"
                           ? "The invitation will stop working."
-                          : "Your opponent will win this match."}
+                          : game.stakes
+                            ? "Your opponent will win. You’ll lose " + game.stakes.loss + " Elo."
+                            : "Your opponent will win this match."}
             </p>
             <div className="decide">
                 <button className="game-button" type="button" onClick={close}>

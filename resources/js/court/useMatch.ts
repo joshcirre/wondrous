@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, errorMessage, subscribe } from "../api";
 import { needsRefresh } from "../releases";
 import type { Game, GameEvent, GameEventFrame, Unit } from "../types";
-import { createAnimationQueue, detectConfirmedSwap, type AnimationQueue } from "../lib/animationQueue";
+import {
+    createAnimationQueue,
+    detectConfirmedSwap,
+    type AnimationQueue,
+    type ConfirmedSwap,
+} from "../lib/animationQueue";
 import { sound } from "./sound";
 
 export type Playback = {
@@ -23,15 +28,33 @@ export function makePlayback(
     if (!["battle", "deployment"].includes(before.state.phase) || before.id !== next.id) return null;
     const units = before.state.units;
     const swap = before.state.phase === "deployment" && detectConfirmedSwap(units, next.state.units);
+    return playLine(
+        units,
+        events,
+        viewer,
+        (id) => next.state.players.find((p) => p.id === id)?.name || "Opponent",
+        speed,
+        swap || null,
+    );
+}
+
+export function playLine(
+    units: Unit[],
+    events: GameEvent[],
+    viewer: number,
+    playerName: (id: number) => string,
+    speed = 1,
+    swap: ConfirmedSwap | null = null,
+): Playback | null {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const queue = createAnimationQueue({
         viewerId: viewer,
-        playerName: (id) => next.state.players.find((p) => p.id === id)?.name || "Opponent",
+        playerName,
         reducedMotion,
         timeScale: (reducedMotion ? 0.55 : 0.83) / speed,
     });
     if (swap) queue.pushSwap(swap, { units });
-    if (events.length) queue.pushEvents(events, { units });
+    if (events.length) queue.pushEvents(events, swap ? {} : { units });
     if (!queue.isInputLocked()) return null;
     const opponent = events.some(
         (e) =>
@@ -68,7 +91,19 @@ export function useMatch(initial: Game, viewer: number, guest: boolean) {
     const receive = useCallback(
         async (next: Game, animate = true) => {
             const before = current.current;
-            if (next.id === before.id && next.version <= before.version) return;
+            if (next.id === before.id && next.version <= before.version) {
+                // Back navigation can restore an old server timestamp with the same board version.
+                if (
+                    !animate &&
+                    next.version === before.version &&
+                    next.turn_due_at &&
+                    next.server_time
+                ) {
+                    current.current = { ...before, server_time: next.server_time };
+                    setGame(current.current);
+                }
+                return;
+            }
             current.current = next;
             let events = next.state.events ?? [];
             if (animate && next.id === before.id && next.version > before.version + 1) {

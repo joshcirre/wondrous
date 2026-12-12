@@ -129,6 +129,9 @@ class ProfileAuthTest extends TestCase
             $this->postJson('/login', ['username' => 'missing', 'password' => 'wrong'])->assertUnprocessable();
         }
         $this->postJson('/login', ['username' => 'missing', 'password' => 'wrong'])->assertTooManyRequests();
+        $this->post('/login', ['username' => 'missing', 'password' => 'wrong'], ['X-Inertia' => 'true'])
+            ->assertRedirect('/login')->assertSessionHasErrors('username');
+        $this->assertGuest();
         Notification::fake();
         for ($i = 0; $i < 5; $i++) {
             $this->post('/forgot-password', ['email' => 'unknown@example.com'])->assertRedirect();

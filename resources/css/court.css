@@ -2063,6 +2063,16 @@
 .court.preparation .match-top {
     align-self: stretch;
 }
+.court.preparation > .result-sheet {
+    width: min(92vw, 450px);
+    margin: 16px auto 0;
+    align-self: center;
+    container-type: inline-size;
+}
+.court.preparation > .result-sheet .result-art {
+    width: clamp(72px, 16dvh, 128px);
+    height: auto;
+}
 .prepare-sheet,
 .invite-sheet {
     align-self: center;

@@ -31,7 +31,7 @@ class PracticeGameTest extends TestCase
     {
         $user = User::factory()->create();
         $this->ensureProgressionUnlocked($user);
-        $this->actingAs($user)->postJson('/games', ['name' => 'Live match', 'ranked' => true])->assertCreated();
+        $this->actingAs($user)->postJson('/games', ['name' => 'Live match', 'ranked' => false])->assertCreated();
         $game = $this->practice($user);
         self::assertFalse($game->ranked);
         self::assertSame('live', $game->time_control);

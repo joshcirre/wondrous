@@ -1,57 +1,110 @@
 import { Head, Link, router, usePage } from "@inertiajs/react";
 import { useEffect, useState } from "react";
-import { ArrowRightIcon, ChevronRightIcon, PlusIcon } from "@heroicons/react/20/solid";
+import { ArrowRightIcon, ChevronRightIcon, LockClosedIcon } from "@heroicons/react/20/solid";
 import { ArenaHeader } from "../components/Shell";
 import Deadline from "../components/Deadline";
 import { api, errorMessage, subscribe } from "../api";
 import { Emblem, Gilt, Panorama, art } from "../court/Art";
 import { Overlay } from "../court/Panels";
+import { QueueDuel, duration, useQueue, useSearchSeconds } from "../court/Queue";
 import type { Shared, Game, State } from "../types";
 
-type OpenTable = Pick<Game, "code" | "name" | "time_control" | "ranked" | "created_at"> & {
-    host: string;
-};
-type Active = Pick<Game, "code" | "name" | "mode" | "time_control" | "turn_due_at"> &
+type Active = Pick<Game, "code" | "name" | "mode" | "time_control" | "turn_due_at" | "server_time"> &
     Pick<State, "phase" | "turn_player_id" | "players" | "ready">;
 type LobbyProps = Shared & {
     first_match_available: boolean;
-    games: OpenTable[];
     active: string | null;
     active_games: Active[];
     recent: (Pick<Game, "name" | "code"> & { won: boolean; draw?: boolean })[];
 };
-type Panel = "games" | "multiplayer" | "host" | "solo";
-type Mode = "ranked" | "friendly" | "correspondence";
+type Panel = "games" | "friend" | "solo" | "unlock";
 
 function needsPlay(board: Active, id: number) {
     return board.phase === "deployment" ? !board.ready.includes(id) : board.turn_player_id === id;
 }
-function kind(board: OpenTable) {
-    return board.time_control === "correspondence"
-        ? "24 hours per turn"
-        : board.ranked
-          ? "Ranked"
-          : "Friendly";
+
+function Searching({
+    practice,
+    play,
+    disabled,
+}: {
+    practice?: Active;
+    play: () => void;
+    disabled: boolean;
+}) {
+    const { ticket, cancel, notice, busy } = useQueue();
+    const { auth } = usePage<Shared>().props;
+    const seconds = useSearchSeconds(ticket!);
+    const rematch = ticket!.pool === "rematch";
+    const ranked = ticket!.pool === "ranked";
+    return (
+        <>
+            <h1 aria-live="polite">
+                {rematch ? "Rematch requested" : ticket!.proposal ? "Match found!" : "Finding a match"}
+            </h1>
+            <QueueDuel avatar={auth.user!.avatar_character_id} ready={!!ticket!.proposal} />
+            <div className="search-details">
+                <strong>
+                    {rematch ? "Friendly rematch" : ranked ? "Ranked" : "Casual"} ·{" "}
+                    <time>{duration(seconds)}</time>
+                </strong>
+                <p>
+                    {notice ||
+                        (rematch
+                            ? "Waiting for the other player."
+                            : ranked
+                              ? "Looking within " + ticket!.range + " Elo."
+                              : "Looking for another player.")}
+                </p>
+            </div>
+            <button className="game-button" type="button" onClick={() => void cancel()} disabled={busy}>
+                Cancel search
+            </button>
+            {!rematch &&
+                (seconds >= 30 ? (
+                    <button type="button" disabled={disabled} className="switch-mode" onClick={play}>
+                        {practice ? "Resume practice" : "Play the computer"} while you wait
+                    </button>
+                ) : (
+                    <Link className="switch-mode" href="/tactics">
+                        Try a puzzle while you wait
+                    </Link>
+                ))}
+        </>
+    );
 }
 
 export default function Lobby() {
-    const { auth, games, active, active_games, recent, first_match_available, progression, flash } =
-        usePage<LobbyProps>().props;
+    const {
+        auth,
+        active,
+        active_games,
+        recent,
+        first_match_available,
+        progression,
+        flash,
+        placements,
+    } = usePage<LobbyProps>().props;
     const user = auth.user!;
     const unlocks = progression!.unlocks;
-    const [name, setName] = useState(user.name + "’s arena");
-    const [mode, setMode] = useState<Mode>("friendly");
+    const queue = useQueue();
+    const [ranked, setRanked] = useState(
+        () => unlocks.ranked && new URLSearchParams(window.location.search).get("mode") === "ranked",
+    );
+    const [letters, setLetters] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [code, setCode] = useState("");
     const [panel, setPanel] = useState<Panel | null>(null);
     const [reduced, setReduced] = useState(false);
+    const [name, setName] = useState(user.name + "’s duel");
+    const searching = !!queue.ticket;
     useEffect(() => {
+        if (searching) return;
         const refresh = () => {
             if (!document.hidden)
                 router.reload({
                     only: [
-                        "games",
                         "active",
                         "active_games",
                         "recent",
@@ -62,23 +115,24 @@ export default function Lobby() {
                 });
         };
         const leave = subscribe("lobby", refresh);
-        const timer = window.setInterval(refresh, 10000);
+        const timer = window.setInterval(refresh, 15000);
         document.addEventListener("visibilitychange", refresh);
         return () => {
             leave?.();
             window.clearInterval(timer);
             document.removeEventListener("visibilitychange", refresh);
         };
-    }, []);
+    }, [searching]);
     const ongoing = [...active_games].sort(
         (a, b) =>
             Number(needsPlay(b, user.id)) - Number(needsPlay(a, user.id)) ||
             (a.turn_due_at || "z").localeCompare(b.turn_due_at || "z"),
     );
     const practice = ongoing.find((g) => g.mode === "practice");
-    const next = ongoing.find((g) => needsPlay(g, user.id)) ?? practice ?? ongoing[0];
-    const openGames = games.filter((g) => !ongoing.some((m) => m.code === g.code));
-    const liveBlocked = active && mode !== "correspondence";
+    const live = ongoing.find((g) => g.code === active);
+    const waiting = ongoing.filter(
+        (g) => g.time_control === "correspondence" && needsPlay(g, user.id),
+    ).length;
     function show(which: Panel | null) {
         setError("");
         setPanel(which);
@@ -86,19 +140,20 @@ export default function Lobby() {
     function visit(key: string) {
         router.visit("/games/" + key, { onFinish: () => setBusy(false) });
     }
-    async function create(which: "guided" | "practice" | "host") {
+    async function create(which: "guided" | "practice" | "friend") {
         if (busy) return;
+        if (practice && which !== "friend") return visit(practice.code);
         setBusy(true);
         setError("");
         const guided = which === "guided";
         try {
             const { data } = await api.post<{ code: string }>(
                 "/games",
-                which === "host"
+                which === "friend"
                     ? {
                           name: name.trim(),
-                          ranked: mode === "ranked",
-                          time_control: mode === "correspondence" ? "correspondence" : "live",
+                          ranked: false,
+                          time_control: letters ? "correspondence" : "live",
                           reduced_board: reduced,
                       }
                     : {
@@ -140,85 +195,241 @@ export default function Lobby() {
             {error}
         </p>
     );
+    const practiceLabel = first_match_available ? "Play first match" : "Play the computer";
+    function play() {
+        void create(first_match_available ? "guided" : "practice");
+    }
     return (
         <div className="realm arena-scene">
-            <Head title="Arena" />
+            <Head title="Lobby" />
             <Panorama />
             <ArenaHeader />
             <main className="arena-home">
                 <div className="arena-party">
                     <img src={art + "party.webp"} className="party-art" alt="" draggable={false} />
                 </div>
-                <Gilt className="play-menu">
-                    <h1>{next ? next.name : "The arena"}</h1>
-                    <p>
-                        {next
-                            ? next.phase === "lobby"
-                                ? "Waiting for a challenger"
-                                : needsPlay(next, user.id)
-                                  ? "Your turn"
-                                  : "Opponent’s turn"
-                            : first_match_available
-                              ? "Learn as you play against the computer."
-                              : "Command one champion each turn. Defeat all six to win."}
-                    </p>
-                    {next?.turn_due_at && <Deadline due={next.turn_due_at} />}
+                <Gilt className="play-menu lobby-menu">
                     {flash?.message && <p role="status">{flash.message}</p>}
                     {!panel && message}
-                    {next ? (
-                        <Link className="game-button go" href={"/games/" + next.code}>
-                            <Emblem name="end" />
-                            {next.phase === "lobby"
-                                ? "View invitation"
-                                : next.mode === "practice"
-                                  ? "Resume practice"
-                                  : "Resume match"}
-                            <ArrowRightIcon />
-                        </Link>
+                    {queue.error && (
+                        <p role="alert" className="entry-errors">
+                            {queue.error}
+                        </p>
+                    )}
+                    {searching ? (
+                        <Searching play={play} practice={practice} disabled={busy} />
                     ) : (
-                        <button
-                            type="button"
-                            disabled={busy}
-                            className="game-button go"
-                            onClick={() => void create(first_match_available ? "guided" : "practice")}
-                        >
-                            <Emblem name="blue" />
-                            {busy
-                                ? "Starting…"
-                                : first_match_available
-                                  ? "Play first match"
-                                  : "Play the computer"}
-                            <ArrowRightIcon />
-                        </button>
-                    )}
-                    {next && !practice && (
-                        <button
-                            type="button"
-                            className="game-button"
-                            disabled={busy}
-                            onClick={() => void create(first_match_available ? "guided" : "practice")}
-                        >
-                            <Emblem name="blue" />
-                            Play the computer
-                        </button>
-                    )}
-                    <button className="game-button" type="button" onClick={() => show("multiplayer")}>
-                        <Emblem name="attack" />
-                        Multiplayer
-                    </button>
-                    {(ongoing.length > 1 || recent.length > 0) && (
-                        <button type="button" className="game-button" onClick={() => show("games")}>
-                            <Emblem name="scroll" />
-                            My matches
-                        </button>
-                    )}
-                    {!practice && (
-                        <button type="button" className="switch-mode" onClick={() => show("solo")}>
-                            Practice options
-                        </button>
+                        <>
+                            {live ? (
+                                <>
+                                    <h1>{live.phase === "lobby" ? "Invitation ready" : live.name}</h1>
+                                    <p>
+                                        {live.phase === "lobby"
+                                            ? "Share your private link with a friend."
+                                            : needsPlay(live, user.id)
+                                              ? "Your turn"
+                                              : "Opponent’s turn"}
+                                    </p>
+                                    <Deadline
+                                        due={live.turn_due_at}
+                                        serverTime={live.server_time}
+                                        live={live.time_control === "live"}
+                                    />
+                                    <Link className="game-button go" href={"/games/" + live.code}>
+                                        <Emblem name="end" />
+                                        {live.phase === "lobby" ? "View invitation" : "Resume match"}
+                                    </Link>
+                                </>
+                            ) : (
+                                <>
+                                    <h1 className="lobby-heading">Lobby</h1>
+                                    <div className="pool-options" role="group" aria-label="Match type">
+                                        <button
+                                            type="button"
+                                            aria-pressed={!ranked}
+                                            onClick={() => setRanked(false)}
+                                        >
+                                            <Emblem name="blue" />
+                                            Casual
+                                        </button>
+                                        <button
+                                            type="button"
+                                            aria-pressed={ranked}
+                                            onClick={() =>
+                                                unlocks.ranked ? setRanked(true) : show("unlock")
+                                            }
+                                        >
+                                            {unlocks.ranked ? (
+                                                <Emblem name="crown" />
+                                            ) : (
+                                                <LockClosedIcon />
+                                            )}{" "}
+                                            Ranked
+                                        </button>
+                                    </div>
+                                    <p className="pool-description">
+                                        {queue.notice ||
+                                            (ranked
+                                                ? user.rating +
+                                                  " Elo" +
+                                                  (user.ranked_games < placements
+                                                      ? " · Placing " +
+                                                        user.ranked_games +
+                                                        "/" +
+                                                        placements
+                                                      : " · Ranked duel")
+                                                : "Live duel · No Elo at stake")}
+                                    </p>
+                                    <button
+                                        type="button"
+                                        disabled={queue.busy || busy}
+                                        className="game-button go"
+                                        onClick={() => void queue.search(ranked ? "ranked" : "casual")}
+                                    >
+                                        <Emblem name="attack" />
+                                        Find match
+                                    </button>
+                                </>
+                            )}
+                            <div className="lobby-alternatives">
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    className="game-button"
+                                    onClick={() => show("friend")}
+                                >
+                                    <Emblem name="red" />
+                                    Play a friend
+                                </button>
+                                {practice ? (
+                                    <Link className="game-button" href={"/games/" + practice.code}>
+                                        <Emblem name="move" />
+                                        Resume practice
+                                    </Link>
+                                ) : (
+                                    <button
+                                        className="game-button"
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={play}
+                                    >
+                                        <Emblem name="move" />
+                                        {practiceLabel}
+                                    </button>
+                                )}
+                            </div>
+                            <div className="lobby-links">
+                                <Link href="/tactics">Puzzles</Link>
+                                {!!(ongoing.length || recent.length) && (
+                                    <button type="button" onClick={() => show("games")}>
+                                        My matches{waiting > 0 && " (" + waiting + ")"}
+                                    </button>
+                                )}
+                                {!practice && (
+                                    <button type="button" onClick={() => show("solo")}>
+                                        Practice options
+                                    </button>
+                                )}
+                            </div>
+                        </>
                     )}
                 </Gilt>
             </main>
+            {panel === "unlock" && (
+                <Overlay label="Ranked duels" close={close}>
+                    <p>{progression!.hints.ranked}</p>
+                    <p>
+                        Everyone starts at 1,000 Elo. An even match is worth 16 points. Quitting after
+                        both players accept counts as a loss.
+                    </p>
+                    <button type="button" className="game-button go" onClick={close}>
+                        Got it
+                    </button>
+                </Overlay>
+            )}
+            {panel === "friend" && (
+                <Overlay label="Play a friend" close={close}>
+                    <p>Private games leave your Elo unchanged.</p>
+                    <form
+                        className="entry-form"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            void create("friend");
+                        }}
+                    >
+                        {unlocks.correspondence && (
+                            <label>
+                                Turn length
+                                <select
+                                    value={letters ? "day" : "live"}
+                                    onChange={(e) => setLetters(e.target.value === "day")}
+                                >
+                                    <option value="live">Live · No timer</option>
+                                    <option value="day">24 hours per turn</option>
+                                </select>
+                            </label>
+                        )}
+                        {live && !letters ? (
+                            <Link className="game-button go" href={"/games/" + live.code}>
+                                Return to live match
+                            </Link>
+                        ) : (
+                            <>
+                                <details>
+                                    <summary>Match options</summary>
+                                    <label>
+                                        Match name
+                                        <input
+                                            name="name"
+                                            value={name}
+                                            required
+                                            maxLength={60}
+                                            onChange={(e) => setName(e.target.value)}
+                                        />
+                                    </label>
+                                    {settings}
+                                </details>
+                                <button
+                                    className="game-button go"
+                                    disabled={busy || !name.trim()}
+                                    type="submit"
+                                >
+                                    Create invitation
+                                    <ArrowRightIcon />
+                                </button>
+                            </>
+                        )}
+                    </form>
+                    <h3>Have a code?</h3>
+                    <form
+                        className="entry-form code-entry"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            void join();
+                        }}
+                    >
+                        <input
+                            aria-label="Invitation code"
+                            value={code}
+                            required
+                            minLength={6}
+                            maxLength={6}
+                            pattern="[A-Za-z0-9]{6}"
+                            placeholder="ABC123"
+                            autoCapitalize="characters"
+                            onChange={(e) => setCode(e.target.value.toUpperCase())}
+                        />
+                        <button
+                            type="submit"
+                            disabled={busy || code.trim().length !== 6}
+                            className="game-button"
+                        >
+                            Join
+                        </button>
+                    </form>
+                    {message}
+                </Overlay>
+            )}
             {panel === "solo" && (
                 <Overlay label="Solo practice" close={close}>
                     <p>Practice saves automatically. Play at your own pace.</p>
@@ -249,118 +460,6 @@ export default function Lobby() {
                     </button>
                 </Overlay>
             )}
-            {panel === "multiplayer" && (
-                <Overlay label="Multiplayer" close={close}>
-                    <button type="button" className="game-button go" onClick={() => show("host")}>
-                        <PlusIcon />
-                        Host a match
-                    </button>
-                    <form
-                        className="entry-form"
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            void join();
-                        }}
-                    >
-                        <label>
-                            Join with a code
-                            <span className="code-entry">
-                                <input
-                                    name="code"
-                                    autoCapitalize="characters"
-                                    autoComplete="off"
-                                    spellCheck={false}
-                                    maxLength={6}
-                                    pattern="[a-zA-Z0-9]{6}"
-                                    placeholder="ABC123"
-                                    value={code}
-                                    onChange={(e) => setCode(e.target.value.trim().toUpperCase())}
-                                />
-                                <button
-                                    className="game-button"
-                                    type="submit"
-                                    disabled={code.length !== 6 || busy}
-                                >
-                                    Join
-                                </button>
-                            </span>
-                        </label>
-                        {message}
-                    </form>
-                    {openGames.length > 0 && (
-                        <>
-                            <h3>Open matches</h3>
-                            <div className="match-list">
-                                {openGames.map((g) => (
-                                    <Link key={g.code} href={"/games/" + g.code}>
-                                        <span>
-                                            {g.name}
-                                            <small>
-                                                {g.host} · {kind(g)}
-                                            </small>
-                                        </span>
-                                        <ChevronRightIcon />
-                                    </Link>
-                                ))}
-                            </div>
-                        </>
-                    )}
-                </Overlay>
-            )}
-            {panel === "host" && (
-                <Overlay label="Host a match" close={close}>
-                    <p>Open to other players. Share your invitation to play a friend.</p>
-                    <form
-                        className="entry-form"
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            void create("host");
-                        }}
-                    >
-                        <label>
-                            Match name
-                            <input
-                                name="name"
-                                value={name}
-                                required
-                                maxLength={60}
-                                onChange={(e) => setName(e.target.value)}
-                            />
-                        </label>
-                        {(unlocks.ranked || unlocks.correspondence) && (
-                            <label>
-                                Match type
-                                <select value={mode} onChange={(e) => setMode(e.target.value as Mode)}>
-                                    <option value="friendly">Friendly · Live</option>
-                                    {unlocks.ranked && <option value="ranked">Ranked · Live</option>}
-                                    {unlocks.correspondence && (
-                                        <option value="correspondence">
-                                            Friendly · 24 hours per turn
-                                        </option>
-                                    )}
-                                </select>
-                            </label>
-                        )}
-                        {settings}
-                        {message}
-                        {liveBlocked ? (
-                            <Link className="game-button go" href={"/games/" + active}>
-                                Return to live match
-                            </Link>
-                        ) : (
-                            <button
-                                className="game-button go"
-                                disabled={busy || !name.trim()}
-                                type="submit"
-                            >
-                                Create invitation
-                                <ArrowRightIcon />
-                            </button>
-                        )}
-                    </form>
-                    {!unlocks.ranked && <p>{progression!.hints.ranked}</p>}
-                </Overlay>
-            )}
             {panel === "games" && (
                 <Overlay label="My matches" close={close}>
                     {!!ongoing.length && (
@@ -374,7 +473,11 @@ export default function Lobby() {
                                                 "Waiting for a challenger"}
                                             {needsPlay(g, user.id) && " · Your turn"}
                                         </small>
-                                        <Deadline due={g.turn_due_at} />
+                                        <Deadline
+                                            due={g.turn_due_at}
+                                            serverTime={g.server_time}
+                                            live={g.time_control === "live"}
+                                        />
                                     </span>
                                     <ChevronRightIcon />
                                 </Link>

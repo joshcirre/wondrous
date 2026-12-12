@@ -13,6 +13,8 @@ import Orders from "../court/Orders";
 import Panels, { type Modal, type Preferences } from "../court/Panels";
 import Prepare, { Result } from "../court/Prepare";
 import { useMatch } from "../court/useMatch";
+import { api } from "../api";
+import Study, { type Exercise } from "../court/Study";
 import { getTurn, isHere, type Intent, type Square } from "../court/turn";
 import { sound, unlockSound } from "../court/sound";
 import type { Facing, Game as Match, Shared, Unit } from "../types";
@@ -42,7 +44,7 @@ export default function Game() {
                     <h1>Match unavailable</h1>
                     <p>This link may be out of date or the match may already be full.</p>
                     <Link className="game-button go" href="/">
-                        Back to arena
+                        Back to lobby
                     </Link>
                 </Gilt>
             </main>
@@ -95,8 +97,29 @@ function MatchPage({
     const watching = !!playback?.opponent;
     const turn = getTurn(game, catalog, viewer, selected, intent, watching);
     const { piece, step } = turn;
-    const preparation = state.phase === "lobby" || state.phase === "draft";
     const finished = state.phase === "finished";
+    const beforeBattle = finished && !playback && state.turn_number === 0;
+    const preparation = state.phase === "lobby" || state.phase === "draft" || beforeBattle;
+    const [lesson, setLesson] = useState<Exercise | null>(null);
+    const [studying, study] = useState(false);
+    useEffect(() => {
+        study(false);
+        setLesson(null);
+        if (!finished || state.finish_reason !== "elimination" || state.winner_id === viewer) return;
+        const controller = new AbortController();
+        const url = guest
+            ? "/practice/lesson?id=" + encodeURIComponent(game.id)
+            : "/games/" + game.code + "/lesson";
+        void api
+            .get<{ lesson: Exercise | null }>(url, { signal: controller.signal })
+            .then(({ data }) => {
+                if (!controller.signal.aborted) setLesson(data.lesson);
+            })
+            .catch(() => {
+                /* An optional puzzle must never block the result or replay. */
+            });
+        return () => controller.abort();
+    }, [game.id, game.code, viewer, guest, finished, state.finish_reason, state.winner_id]);
     function toggle(key: keyof Preferences) {
         const next = { ...prefs, [key]: !prefs[key] };
         setPrefs(next);
@@ -205,6 +228,7 @@ function MatchPage({
                 event.ctrlKey ||
                 event.repeat ||
                 event.isComposing ||
+                studying ||
                 modal ||
                 (event.target instanceof HTMLElement &&
                     event.target.closest("input,textarea,select,[role=dialog],[contenteditable=true]"))
@@ -238,6 +262,21 @@ function MatchPage({
         window.addEventListener("keydown", shortcuts);
         return () => window.removeEventListener("keydown", shortcuts);
     });
+    if (studying && lesson) {
+        return <Study lesson={lesson} close={() => study(false)} />;
+    }
+    const result =
+        finished && !playback ? (
+            <Result
+                tryTurn={lesson ? () => study(true) : undefined}
+                game={game}
+                viewer={viewer}
+                command={command}
+                guest={guest}
+                locked={locked}
+                catalog={catalog}
+            />
+        ) : null;
     return (
         <main
             className={preparation ? "court preparation" : "court in-match"}
@@ -280,7 +319,7 @@ function MatchPage({
                         <Bars3Icon />
                     </button>
                     <Link href={guest ? "/login" : "/"} className="game-link">
-                        {guest ? "Sign in" : "Arena"}
+                        {guest ? "Sign in" : "Lobby"}
                     </Link>
                 </nav>
             </header>
@@ -305,7 +344,9 @@ function MatchPage({
                     </div>
                 )
             )}
-            {preparation ? (
+            {beforeBattle ? (
+                result
+            ) : preparation ? (
                 <Prepare
                     game={game}
                     viewer={viewer}
@@ -349,16 +390,7 @@ function MatchPage({
                         choose={choose}
                         deploy={() => void command("ready")}
                     >
-                        {finished && !playback ? (
-                            <Result
-                                game={game}
-                                viewer={viewer}
-                                command={command}
-                                guest={guest}
-                                locked={locked}
-                                catalog={catalog}
-                            />
-                        ) : null}
+                        {result}
                     </Orders>
                 </div>
             )}

@@ -131,7 +131,7 @@ class ProgressionDisclosureTest extends TestCase
             'correspondence' => false,
             'rankings' => false,
         ]);
-        $this->actingAs($user)->postJson('/games', ['name' => 'Ranked arena', 'ranked' => true])
+        $this->actingAs($user)->postJson('/matchmaking', ['pool' => 'ranked'])
             ->assertUnprocessable()
             ->assertJsonPath('message', Progression::RANKED_HINT);
         $this->actingAs($user)->get('/rankings')->assertRedirect('/');
@@ -147,7 +147,7 @@ class ProgressionDisclosureTest extends TestCase
             'correspondence' => true,
             'rankings' => true,
         ]);
-        $this->actingAs($user)->postJson('/games', ['name' => 'Ranked arena', 'ranked' => true])->assertCreated();
+        $this->actingAs($user)->postJson('/matchmaking', ['pool' => 'ranked'])->assertOk()->assertJsonPath('status', 'waiting');
         $this->actingAs($user)->postJson('/games', ['name' => 'Letters', 'ranked' => false, 'time_control' => 'correspondence'])->assertCreated();
         $this->actingAs($user)->get('/rankings')->assertInertia(fn (Assert $page) => $page->component('Rankings'));
     }
@@ -166,7 +166,7 @@ class ProgressionDisclosureTest extends TestCase
             'correspondence' => false,
             'rankings' => false,
         ]);
-        $this->actingAs($user)->postJson('/games', ['name' => 'Ranked arena', 'ranked' => true])
+        $this->actingAs($user)->postJson('/matchmaking', ['pool' => 'ranked'])
             ->assertUnprocessable()
             ->assertJsonPath('message', Progression::RANKED_HINT);
         $this->actingAs($user)->get('/rankings')->assertRedirect('/');
@@ -186,7 +186,7 @@ class ProgressionDisclosureTest extends TestCase
             'correspondence' => true,
             'rankings' => true,
         ]);
-        $this->actingAs($user)->postJson('/games', ['name' => 'Ranked arena', 'ranked' => true])->assertCreated();
+        $this->actingAs($user)->postJson('/matchmaking', ['pool' => 'ranked'])->assertOk()->assertJsonPath('status', 'waiting');
     }
 
     public function test_one_short_win_unlocks_ranked(): void
@@ -203,7 +203,7 @@ class ProgressionDisclosureTest extends TestCase
             'correspondence' => true,
             'rankings' => true,
         ]);
-        $this->actingAs($user)->postJson('/games', ['name' => 'Ranked arena', 'ranked' => true])->assertCreated();
+        $this->actingAs($user)->postJson('/matchmaking', ['pool' => 'ranked'])->assertOk()->assertJsonPath('status', 'waiting');
     }
 
     public function test_stage_zero_practice_auto_drafts_and_auto_deploys_starter_squad(): void
@@ -271,7 +271,7 @@ class ProgressionDisclosureTest extends TestCase
     public function test_ranked_correspondence_and_loadouts_are_rejected_before_unlock(): void
     {
         $user = User::factory()->create();
-        $this->actingAs($user)->postJson('/games', ['name' => 'Ranked arena', 'ranked' => true])
+        $this->actingAs($user)->postJson('/matchmaking', ['pool' => 'ranked'])
             ->assertUnprocessable()
             ->assertJsonPath('message', Progression::RANKED_HINT);
         $this->actingAs($user)->postJson('/games', ['name' => 'Letters', 'ranked' => false, 'time_control' => 'correspondence'])
@@ -281,7 +281,7 @@ class ProgressionDisclosureTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonPath('message', Progression::LOADOUTS_HINT);
         $user->forceFill(['currency' => 200])->save();
-        $this->actingAs($user)->postJson('/collection/pull')
+        $this->actingAs($user)->postJson('/collection/recruit')
             ->assertUnprocessable()
             ->assertJsonPath('message', Progression::LOADOUTS_HINT);
         $this->actingAs($user)->get('/rankings')->assertRedirect('/');
@@ -324,7 +324,7 @@ class ProgressionDisclosureTest extends TestCase
 
         $winner = User::factory()->create();
         $this->recordFinishedMatches($winner, 1, $winner->id);
-        $this->actingAs($winner)->postJson('/games', ['name' => 'Ranked arena', 'ranked' => true])->assertCreated();
+        $this->actingAs($winner)->postJson('/matchmaking', ['pool' => 'ranked'])->assertOk()->assertJsonPath('status', 'waiting');
         $this->actingAs($winner)->postJson('/games', ['name' => 'Letters', 'ranked' => false, 'time_control' => 'correspondence'])->assertCreated();
         $this->actingAs($winner)->get('/rankings')->assertInertia(fn (Assert $page) => $page->component('Rankings'));
     }
@@ -349,7 +349,7 @@ class ProgressionDisclosureTest extends TestCase
         self::assertCount(12, $practice->state['offers'][$user->id]);
         self::assertContains('pyromancer', $practice->state['offers'][$user->id]);
 
-        $this->actingAs($user)->postJson('/games', ['name' => 'Ranked arena', 'ranked' => true])->assertCreated();
+        $this->actingAs($user)->postJson('/matchmaking', ['pool' => 'ranked'])->assertOk()->assertJsonPath('status', 'waiting');
         $this->actingAs($user)->postJson('/collection/loadout', ['cards' => []])->assertRedirect();
         $this->actingAs($user)->get('/rankings')->assertOk();
         $this->actingAs($user)->get('/collection')->assertInertia(fn (Assert $page) => $page
@@ -369,6 +369,6 @@ class ProgressionDisclosureTest extends TestCase
         self::assertSame('Win a match, or finish 5 matches that last past turn 8, to unlock correspondence.', Progression::CORRESPONDENCE_HINT);
         self::assertSame('Win a match, or finish 5 matches that last past turn 8, to unlock Rankings.', Progression::RANKINGS_HINT);
         self::assertSame('Win a match, or finish 5 matches that last past turn 8, to unlock crowns.', Progression::CROWNS_HINT);
-        self::assertSame('Loadouts unlock after your third match.', Progression::LOADOUTS_HINT);
+        self::assertSame('Draft preferences unlock after two matches.', Progression::LOADOUTS_HINT);
     }
 }

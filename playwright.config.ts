@@ -18,7 +18,7 @@ export default defineConfig({
         { name: "chromium", use: { browserName: "chromium", viewport: { width: 1366, height: 768 } } },
         {
             name: "webkit",
-            testMatch: "**/court.spec.ts",
+            testMatch: "**/{court,tactics,queue}.spec.ts",
             use: {
                 browserName: "webkit",
                 viewport: { width: 390, height: 844 },

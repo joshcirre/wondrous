@@ -27,7 +27,7 @@ class CorrespondenceReplayTest extends TestCase
     private function createMatch(User $user, string $mode = 'correspondence'): Game
     {
         $this->ensureProgressionUnlocked($user);
-        $response = $this->actingAs($user)->postJson('/games', ['name' => 'A patient contest', 'ranked' => true, 'time_control' => $mode])->assertCreated();
+        $response = $this->actingAs($user)->postJson('/games', ['name' => 'A patient contest', 'ranked' => $mode === 'correspondence', 'time_control' => $mode])->assertCreated();
 
         return Game::where('code', $response->json('code'))->firstOrFail();
     }
@@ -69,7 +69,7 @@ class CorrespondenceReplayTest extends TestCase
         $live = $this->createMatch($host, 'live');
         self::assertNull($one->turn_due_at);
         self::assertFalse($one->ranked);
-        self::assertTrue($live->ranked);
+        self::assertFalse($live->ranked);
         $this->actingAs($host)->postJson('/games', ['name' => 'Extra live', 'ranked' => false])->assertUnprocessable();
         $this->act($one, $guest, 'join');
         $this->act($two, $guest, 'join');
@@ -142,7 +142,7 @@ class CorrespondenceReplayTest extends TestCase
         $guest = User::factory()->create();
         $game = $this->deployment($host, $guest);
         $this->travelTo($game->turn_due_at);
-        $this->artisan('games:expire')->expectsOutput('Expired 1 correspondence matches.')->assertSuccessful();
+        $this->artisan('games:expire')->expectsOutput('Expired 1 matches.')->assertSuccessful();
         $game->refresh();
         self::assertSame('finished', $game->phase);
         self::assertNull($game->state['winner_id']);

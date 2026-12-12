@@ -10,7 +10,6 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -30,29 +29,27 @@ class CollectionController extends Controller
         return back()->with('message', 'Your draft preferences are saved.');
     }
 
-    public function pull(Request $r)
+    public function recruit(Request $request)
     {
-        abort_unless(Progression::for($r->user())['unlocks']['loadouts'], 422, Progression::LOADOUTS_HINT);
-        $result = Cache::lock('collection:'.$r->user()->id, 15)->block(5, fn () => DB::transaction(function () use ($r) {
-            $user = User::whereKey($r->user()->id)->lockForUpdate()->firstOrFail();
-            abort_if($user->currency < 100, 422, 'You need 100 crowns to open a summon.');
-            $specialists = array_keys(array_filter(CharacterCatalog::all(), fn ($c) => ! $c['standard']));
-            $id = $specialists[random_int(0, count($specialists) - 1)];
+        abort_unless(Progression::for($request->user())['unlocks']['loadouts'], 422, Progression::LOADOUTS_HINT);
+        $specialists = array_keys(array_filter(CharacterCatalog::all(), fn ($champion) => ! $champion['standard']));
+        $id = $request->validate(['character_id' => ['required', 'string', Rule::in($specialists)]])['character_id'];
+
+        return DB::transaction(function () use ($request, $id) {
+            $user = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             $owned = $user->collection ?? [];
-            $duplicate = in_array($id, $owned);
-            if (! $duplicate) {
-                $owned[] = $id;
-            }
-            $cost = $duplicate ? 60 : 100;
-            $user->currency -= $cost;
-            $user->collection = $owned;
+            abort_if(in_array($id, $owned, true), 422, 'This champion is already in your warband.');
+            abort_if($user->currency < 100, 422, 'You need 100 crowns to recruit a specialist.');
+            $user->collection = [...$owned, $id];
+            $user->currency -= 100;
             $user->save();
-            DB::table('reward_transactions')->insert(['user_id' => $user->id, 'source' => 'summon:'.Str::uuid(), 'kind' => 'summon', 'amount' => -$cost, 'details' => json_encode(['character_id' => $id, 'duplicate' => $duplicate]), 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('reward_transactions')->insert([
+                'user_id' => $user->id, 'source' => 'recruit:'.$user->id.':'.$id, 'kind' => 'recruit',
+                'amount' => -100, 'details' => json_encode(['character_id' => $id]), 'created_at' => now(), 'updated_at' => now(),
+            ]);
 
-            return ['character_id' => $id, 'duplicate' => $duplicate, 'currency' => $user->currency, 'owned' => $owned];
-        }));
-
-        return response()->json($result);
+            return response()->json(['character_id' => $id, 'currency' => $user->currency, 'owned' => $user->collection]);
+        }, 3);
     }
 
     public function claim(Request $r, string $code)
@@ -62,6 +59,7 @@ class CollectionController extends Controller
         return Cache::lock('claim:'.$code, 15)->block(5, fn () => DB::transaction(function () use ($r, $code, $v) {
             $g = Game::where('code', strtoupper($code))->lockForUpdate()->firstOrFail();
             $id = $r->user()->id;
+            abort_if(isset($g->state['rematch_of']), 422, 'Friendly rematches do not award champions.');
             abort_if($g->mode === 'practice', 422, 'Practice games do not award cards or currency.');
             abort_unless($g->state['phase'] === 'finished' && $g->state['winner_id'] === $id, 403);
             abort_unless($g->settled_at && MatchCredit::qualifies($g->state), 422, 'Complete at least eight battle turns to earn a character.');
@@ -91,6 +89,7 @@ class CollectionController extends Controller
             return redirect('/');
         }
 
-        return Inertia::render('Rankings', ['catalog' => CharacterCatalog::all(), 'players' => User::select('id', 'name', 'avatar_character_id', 'rating', 'wins', 'losses')->orderByDesc('rating')->orderByDesc('wins')->limit(100)->get()]);
+        return Inertia::render('Rankings', ['catalog' => CharacterCatalog::all(), 'players' => User::select('id', 'name', 'avatar_character_id', 'rating', 'ranked_wins', 'ranked_games')
+            ->where('ranked_games', '>', 0)->orderByDesc('rating')->orderByDesc('ranked_wins')->orderBy('id')->limit(100)->get()]);
     }
 }

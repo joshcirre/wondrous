@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Rules\CommanderName;
+use App\Services\Matchmaker;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
@@ -35,8 +36,9 @@ class AuthController extends Controller
         return redirect()->intended('/');
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request, Matchmaker $maker)
     {
+        $maker->leave($request->user());
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

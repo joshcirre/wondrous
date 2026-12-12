@@ -7,9 +7,29 @@ import type { Playback } from "./useMatch";
 import { statusBadgeRow } from "../lib/statusCues";
 
 interface BoardProps {
-    game: Game;
+    game: Pick<Game, "version"> & {
+        state: Pick<
+            Game["state"],
+            "units" | "host_id" | "turn_number" | "phase" | "moved" | "acted" | "active_unit_id"
+        >;
+    };
     viewer: number;
-    turn: Turn;
+    turn: Pick<
+        Turn,
+        | "piece"
+        | "champion"
+        | "suggested"
+        | "targets"
+        | "threats"
+        | "step"
+        | "units"
+        | "ready"
+        | "allies"
+        | "moves"
+        | "spells"
+        | "specialMove"
+    >;
+    exercise?: { targets: string[]; focus: string };
     catalog: Catalog;
     locked: boolean;
     aim: Square | null;
@@ -38,6 +58,7 @@ export default function Board({
     previewFacing,
     coordinates,
     quiet,
+    exercise,
 }: BoardProps) {
     const { piece, champion, suggested, targets, threats, step } = turn;
     const { state } = game;
@@ -49,6 +70,8 @@ export default function Board({
     const at = (i: number) => ({ x: screen(i % 8), y: screen(Math.floor(i / 8)) });
     const index = (p: Square) => screen(p.x) + 8 * screen(p.y);
     const lead =
+        (exercise && turn.units.find((u) => exercise.targets.includes(coordinate(u)))) ??
+        (exercise && turn.moves[0]) ??
         turn.units.find((u) => u.id === targets[0]?.target_id) ??
         suggested ??
         piece ??
@@ -133,6 +156,7 @@ export default function Board({
                         const coord = coordinate(pos);
                         const unit = turn.units.find((u) => isHere(u, pos));
                         const selected = piece && unit?.id === piece.id;
+                        const candidate = exercise?.targets.includes(coord);
                         const dest = step === "move" && turn.moves.some((m) => isHere(m, pos));
                         const home = step === "deploy" && !!piece && i >= 48 && !selected;
                         const target = !playback && targets.find((t) => t.target_id === unit?.id);
@@ -185,6 +209,7 @@ export default function Board({
                                 unit.facing +
                                 (known.length ? ", " + known.join(", ") : "");
                         }
+                        if (candidate) label = "Choose " + label;
                         const cls = [
                             "square",
                             selected && "current",
@@ -192,6 +217,8 @@ export default function Board({
                             ready && "selectable",
                             target && "target " + color,
                             home && "home",
+                            candidate && "target skill exercise-option",
+                            unit && exercise?.focus === unit.id && "exercise-focus",
                             hover && "aiming",
                             unit && "occupied",
                             onPath && "path",
@@ -209,7 +236,7 @@ export default function Board({
                                         ? "move"
                                         : home
                                           ? "deploy"
-                                          : target
+                                          : target || candidate
                                             ? step
                                             : ready
                                               ? "choose"
@@ -262,6 +289,7 @@ export default function Board({
                                         ) : null}
                                     </i>
                                 )}
+                                {candidate && <Emblem name="skill" className="exercise-mark" />}
                                 {target && unit && (
                                     <div
                                         className={"strike-mark" + (above ? " crowded" : "")}

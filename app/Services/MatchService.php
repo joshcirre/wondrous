@@ -8,6 +8,7 @@ use App\Events\MatchAdvanced;
 use App\Game\Chronicle;
 use App\Game\ComputerOpponent;
 use App\Game\DecidingMoment;
+use App\Game\Elo;
 use App\Game\GameEngine;
 use App\Game\LessonCatalog;
 use App\Game\MatchCredit;
@@ -22,12 +23,16 @@ use Thunk\Verbs\Facades\Verbs;
 
 class MatchService
 {
+    public const CLOCK = ['grace' => 15, 'draft' => 45, 'deployment' => 90, 'battle' => 75];
+
     public function __construct(private GameEngine $engine, private ComputerOpponent $computer) {}
 
     public function create(User $user, string $name, bool $ranked, string $timeControl = 'live', string $mode = 'multiplayer', bool $reducedBoard = true, ?string $scenario = null): Game
     {
         return Cache::lock('player-activity:'.$user->id, 15)->block(5, fn () => DB::transaction(function () use ($user, $name, $ranked, $timeControl, $mode, $reducedBoard, $scenario) {
-            $active = Game::where('mode', 'multiplayer')->where('time_control', 'live')->where(fn ($q) => $q->where('host_id', $user->id)->orWhere('guest_id', $user->id))->where('phase', '!=', 'finished')->first();
+            if ($mode === 'multiplayer' && $timeControl === 'live') {
+                $this->reserveLiveSeat($user->id);
+            }
             abort_unless(in_array($timeControl, ['live', 'correspondence'], true), 422, 'Invalid time control.');
             abort_unless(in_array($mode, ['multiplayer', 'practice'], true), 422, 'Invalid game mode.');
             abort_unless(in_array($scenario, [null, FirstMatch::KEY], true), 422, 'Unknown scenario.');
@@ -38,6 +43,7 @@ class MatchService
                     abort_unless($progress['unlocks']['correspondence'], 422, Progression::CORRESPONDENCE_HINT);
                 } elseif ($ranked) {
                     abort_unless($progress['unlocks']['ranked'], 422, Progression::RANKED_HINT);
+                    abort(422, 'Choose Ranked in the lobby to find an opponent. Private invitations are unranked.');
                 }
             }
             if ($mode === 'practice') {
@@ -48,7 +54,6 @@ class MatchService
                     return $existing;
                 }
             }
-            abort_if($mode === 'multiplayer' && $timeControl === 'live' && $active, 422, 'Finish or leave your live match before creating another live match.');
             if ($scenario === FirstMatch::KEY) {
                 $reducedBoard = true;
             }
@@ -77,6 +82,70 @@ class MatchService
         }));
     }
 
+    private function reserveLiveSeat(int $id): void
+    {
+        User::whereKey($id)->lockForUpdate()->firstOrFail();
+        abort_if(Game::liveFor($id), 422, 'Finish or leave your live match first.');
+        abort_if(Matchmaker::liveTicket($id), 422, 'Cancel your search before playing a friend.');
+    }
+
+    /** Called under both players' row locks by Matchmaker, with no public invitation window. */
+    public function paired(User $first, User $second, string $pool, ?Game $original): Game
+    {
+        $ranked = $pool === 'ranked';
+        $game = Game::create([
+            'id' => (string) Str::ulid(), 'code' => strtoupper(Str::random(6)),
+            'name' => match ($pool) {
+                'ranked' => 'Ranked duel', 'rematch' => 'Friendly rematch', default => 'Casual duel',
+            },
+            'mode' => 'multiplayer', 'ranked' => $ranked, 'time_control' => 'live',
+            'reduced_board' => $original?->reduced_board ?? false,
+            'host_id' => $first->id, 'guest_id' => $second->id, 'phase' => 'lobby',
+            'state' => $this->engine->create($first->id, $first->name, $ranked ? [] : ($first->loadout ?? [])),
+        ]);
+        $state = $game->state;
+        $state['mode'] = 'multiplayer';
+        $state['reduced_board'] = $game->reduced_board;
+        if (! $original || isset($original->state['matchmaking'])) {
+            // Keep the pace players agreed to, including untimed private invitations.
+            $state['matchmaking'] = ['pool' => $pool] + ($original?->state['matchmaking'] ?? self::CLOCK);
+        }
+        if ($original) {
+            $state['rematch_of'] = $original->id;
+        }
+        if ($ranked) {
+            $state['ratings'] = [$first->id => $first->rating, $second->id => $second->rating];
+        }
+        $this->record($game, $first->id, 'created', [], $state);
+        $payload = ['id' => $second->id, 'name' => $second->name, 'loadout' => $ranked ? [] : ($second->loadout ?? [])];
+        $joined = $this->engine->apply($state, $second->id, 'join', $payload);
+        if ($original) {
+            foreach ([$first->id, $second->id] as $player) {
+                $this->repeatOffer($joined, $player);
+            }
+        }
+        $this->updateDeadline($game, $state, $joined);
+        $this->record($game, $second->id, 'join', $payload, $joined);
+
+        return $game;
+    }
+
+    /** Reuse each player's original choices. Fill holes only if a new draft pick already took a card. */
+    private function repeatOffer(array &$state, int $player): void
+    {
+        $picks = $state['draft_picks'][$player];
+        $query = DB::table('game_records')->where('game_id', $state['rematch_of'])->orderBy('version');
+        $frame = $picks
+            ? $query->where('action', 'draft')->where('actor_id', $player)->offset(count($picks) - 1)->value('state')
+            : $query->where('action', 'join')->value('state');
+        if (! $frame) {
+            return;
+        }
+        $previous = json_decode($frame, true)['offers'][$player] ?? [];
+        $candidates = array_unique([...$previous, ...$state['offers'][$player]]);
+        $state['offers'][$player] = array_slice(array_values(array_diff($candidates, $picks)), 0, 3);
+    }
+
     public function act(Game $game, User $user, string $type, array $payload, int $version): Game
     {
         if ($type === 'join') {
@@ -103,8 +172,10 @@ class MatchService
             if ($type === 'join') {
                 abort_if($game->mode === 'practice', 403, 'Practice games are private.');
                 if ($game->time_control === 'live') {
-                    $active = Game::where('id', '!=', $game->id)->where('time_control', 'live')->where('mode', 'multiplayer')->where(fn ($q) => $q->where('host_id', $user->id)->orWhere('guest_id', $user->id))->where('phase', '!=', 'finished')->exists();
-                    abort_if($active, 422, 'Finish or leave your live match first.');
+                    $this->reserveLiveSeat($user->id);
+                    if ($game->ranked) {
+                        abort_unless(Progression::for($user)['unlocks']['ranked'], 422, Progression::RANKED_HINT);
+                    }
                 }
                 $payload = ['id' => $user->id, 'name' => $user->name, 'loadout' => $user->loadout ?? []];
             }
@@ -113,6 +184,9 @@ class MatchService
             $previous['mode'] = $game->mode;
             $previous['reduced_board'] = (bool) $game->reduced_board;
             $state = LessonCatalog::advance($this->engine->apply($previous, $user->id, $type, $payload));
+            if ($type === 'draft' && isset($state['rematch_of']) && $state['phase'] === 'draft') {
+                $this->repeatOffer($state, $user->id);
+            }
             if ($state['phase'] === 'finished' && ! $game->settled_at) {
                 $state = $this->settle($game, $state);
             }
@@ -174,7 +248,7 @@ class MatchService
     /** Used on reads and by the scheduler; all expiration paths share the action lock. */
     public function expire(Game $game): Game
     {
-        if ($game->time_control !== 'correspondence' || ! $game->turn_due_at || $game->turn_due_at->isFuture() || $game->phase === 'finished') {
+        if (! $game->turn_due_at || $game->turn_due_at->isFuture() || $game->phase === 'finished') {
             return $game;
         }
 
@@ -189,7 +263,7 @@ class MatchService
     public function expireDue(): int
     {
         $expired = 0;
-        Game::where('time_control', 'correspondence')->where('phase', '!=', 'finished')->where('turn_due_at', '<=', now())
+        Game::where('phase', '!=', 'finished')->where('turn_due_at', '<=', now())
             ->orderBy('id')->chunkById(100, function ($games) use (&$expired) {
                 foreach ($games as $game) {
                     if ($this->expire($game)->phase === 'finished') {
@@ -203,7 +277,7 @@ class MatchService
 
     private function expireLocked(Game $game): bool
     {
-        if ($game->time_control !== 'correspondence' || ! $game->turn_due_at || $game->turn_due_at->isFuture() || ! in_array($game->phase, ['draft', 'deployment', 'battle'], true)) {
+        if (! $game->turn_due_at || $game->turn_due_at->isFuture() || ! in_array($game->phase, ['draft', 'deployment', 'battle'], true)) {
             return false;
         }
         $state = $game->state;
@@ -219,6 +293,7 @@ class MatchService
         $state['winner_id'] = $winner;
         $state['finish_reason'] = 'timeout';
         $state['expired_player_ids'] = $overdue;
+        $state['events'] = [['type' => 'game_over', 'winner_id' => $winner]];
         $state['turn_player_id'] = null;
         $state['active_unit_id'] = null;
         $state['log'][] = ['turn' => $state['turn_number'], 'text' => $winner === null
@@ -239,13 +314,16 @@ class MatchService
 
     private function updateDeadline(Game $game, array $previous, array $state): void
     {
-        if ($game->time_control !== 'correspondence' || in_array($state['phase'], ['lobby', 'finished'], true)) {
+        $clock = $state['matchmaking'] ?? null;
+        if ((! $clock && $game->time_control !== 'correspondence') || in_array($state['phase'], ['lobby', 'finished'], true)) {
             $game->turn_due_at = null;
 
             return;
         }
         if ($previous['phase'] !== $state['phase'] || $previous['turn_player_id'] !== $state['turn_player_id'] || $previous['turn_number'] !== $state['turn_number']) {
-            $game->turn_due_at = now()->addDay();
+            $game->turn_due_at = $clock
+                ? now()->addSeconds($clock[$state['phase']] + $clock['grace'])
+                : now()->addDay();
         }
     }
 
@@ -290,25 +368,38 @@ class MatchService
 
             return $state;
         }
-        if ($game->phase !== 'battle' || ! $state['winner_id']) {
+        $rated = $game->ranked && $game->time_control === 'live';
+        if (isset($state['rematch_of'])) {
+            $state['reward_candidates'] = [];
+            $state['rewards'] = [];
+
+            return $state;
+        }
+        if (! $state['winner_id'] || ($game->phase !== 'battle' && ! ($rated && isset($state['matchmaking'])))) {
             return $state;
         }
         $players = User::whereIn('id', array_column($state['players'], 'id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
         $winner = $players[$state['winner_id']];
         $loser = $players->first(fn ($p) => $p->id !== $winner->id);
-        $delta = $game->ranked && $game->time_control !== 'correspondence' ? (int) round(32 * (1 - 1 / (1 + pow(10, ($loser->rating - $winner->rating) / 400)))) : 0;
-        $delta = min($delta, $loser->rating);
+        $delta = $rated ? Elo::gain($winner->rating, $loser->rating) : 0;
         foreach ($players as $p) {
             $won = $p->id === $winner->id;
             $change = $won ? $delta : -$delta;
             // Short forfeits settle rating, but cannot be farmed for currency.
             $coins = MatchCredit::qualifies($state) ? ($won ? 100 : 30) : 0;
+            if ($rated) {
+                $p->ranked_games++;
+                $p->ranked_wins += (int) $won;
+            }
             $p->rating += $change;
             $p->currency += $coins;
             $p->{$won ? 'wins' : 'losses'}++;
             $p->save();
             DB::table('reward_transactions')->insert(['user_id' => $p->id, 'source' => 'match:'.$game->id.':'.$p->id, 'kind' => 'match', 'amount' => $coins, 'details' => json_encode(['rating_delta' => $change, 'won' => $won]), 'created_at' => now(), 'updated_at' => now()]);
             $state['rewards'][$p->id] = ['currency' => $coins, 'rating_delta' => $change];
+            if ($rated) {
+                $state['rewards'][$p->id] += ['rating' => $p->rating, 'ranked_games' => $p->ranked_games];
+            }
         }
 
         return $state;
