@@ -1,8 +1,8 @@
 import { useLayoutEffect, useState, type CSSProperties } from "react";
 import type { QueueView } from "../lib/animationQueue";
-import type { Unit } from "../types";
-import { art, Emblem } from "./Art";
-import { facing, onScreen } from "./turn";
+import type { Facing, Unit } from "../types";
+import { Emblem, Figurine } from "./Art";
+import { facing, onScreen, viewFacing } from "./turn";
 import type { Playback } from "./useMatch";
 import { sound } from "./sound";
 
@@ -13,6 +13,7 @@ interface Props {
     active: string | null;
     units: Unit[];
     facingOn: boolean;
+    previewFacing?: Facing;
     quiet?: boolean;
     playback: Playback | null;
     finish: () => void;
@@ -32,6 +33,7 @@ export default function Pieces({
     selected,
     active,
     facingOn,
+    previewFacing,
     playback,
     finish,
     quiet,
@@ -85,12 +87,12 @@ export default function Pieces({
                 const focus = selected === u.id;
                 const rest = u.recovery > 0 && active !== u.id;
                 const statuses = Object.keys(u.statuses).filter((s) => u.statuses[s]);
-                const direction = (facing.findIndex((d) => d === u.facing) + (flipped ? 2 : 0)) % 4;
+                const preview = focus && !playback ? previewFacing : undefined;
+                const direction = viewFacing(preview ?? pose?.facing ?? u.facing, flipped);
                 const x = pose?.x ?? u.x;
                 const y = pose?.y ?? u.y;
                 const float = view?.floats.find((f) => f.unitId === u.id);
                 const hp = Math.min(pose?.hp ?? u.hp, u.max_hp);
-                const lookLeft = direction === 3 || (direction !== 1 && !mine);
                 const offset = {
                     ...positions(
                         x + (pose?.lungeX || 0) + (pose?.sidestep || 0),
@@ -102,7 +104,7 @@ export default function Pieces({
                         10 +
                         (pose?.lift || pose?.lungeX || pose?.lungeZ ? 100 : 0),
                     "--lift": -(pose?.lift || 0) * 100 + "%",
-                    "--angle": direction * 90 + "deg",
+                    "--angle": facing.indexOf(direction) * 90 + "deg",
                     "--flash": 1 + (pose?.flash ?? 0) * 2,
                     opacity: 1 - (pose?.sink || 0),
                 } as CSSProperties;
@@ -119,17 +121,16 @@ export default function Pieces({
                         style={offset}
                     >
                         <div className="footprint" />
-                        <img
+                        <Figurine
                             className="figurine"
-                            draggable={false}
-                            style={{ transform: "scaleX(" + (lookLeft ? -1 : 1) + ")" }}
-                            src={art + "pieces/" + (mine ? "" : "red-") + u.character_id + ".webp"}
-                            alt=""
+                            characterId={u.character_id}
+                            rival={!mine}
+                            direction={direction}
                         />
                         <div className="lifeline">
                             <i style={{ width: (hp / u.max_hp) * 100 + "%" }} />
                         </div>
-                        {facingOn && <i className="direction" />}
+                        {(facingOn || preview) && <i className="direction" />}
                         {!float && (
                             <div className="conditions">
                                 {rest && (
@@ -177,7 +178,11 @@ export default function Pieces({
                 <div
                     className={"impact " + f.kind}
                     key={f.id}
-                    style={{ ...positions(f.x, f.y, flipped), opacity: f.opacity, marginTop: -f.rise }}
+                    style={{
+                        ...positions(f.x, f.y, flipped),
+                        opacity: f.opacity,
+                        marginTop: -f.rise,
+                    }}
                 >
                     <i />
                     {f.value != null ? (f.kind === "heal" ? "+" : "−") + f.value : f.title}

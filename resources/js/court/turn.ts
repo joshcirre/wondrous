@@ -1,6 +1,7 @@
 import type {
     Catalog,
     Character,
+    Facing,
     Game,
     LegalAttack,
     LegalMove,
@@ -17,6 +18,9 @@ export type Target = LegalAttack | LegalSkillTarget;
 export const coordinate = ({ x, y }: Square) => "ABCDEFGH"[x] + (8 - y);
 export const distance = (a: Square, b: Square) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 export const facing = ["north", "east", "south", "west"] as const;
+// A guest sees the board rotated 180°. The same transform maps a choice back.
+export const viewFacing = (direction: Facing, flipped: boolean): Facing =>
+    flipped ? facing[(facing.indexOf(direction) + 2) % 4] : direction;
 export const onScreen = (n: number, flipped: boolean) => (flipped ? 7 - n : n);
 export const isHere = (a: Square, b?: Square | null) => a.x === b?.x && a.y === b?.y;
 
@@ -140,6 +144,16 @@ export function getTurn(
     else if (canCast) step = "skill";
     else step = "end";
 
+    const canFinishFacing =
+        step === "end" &&
+        !!active &&
+        (state.acted || state.moved) &&
+        !canMove &&
+        !canAttack &&
+        !canCast &&
+        options?.version === game.version &&
+        legal?.facing.length === facing.length;
+
     // Distances are used only to explain what a legal move would threaten.
     // Never send a target until it appears in the server's next legal options.
     const threats = new Map<string, Unit[]>();
@@ -200,6 +214,7 @@ export function getTurn(
         specialMove,
         active,
         forcedPass,
+        canFinishFacing,
     };
 }
 
@@ -371,7 +386,7 @@ export function hint(game: Game, turn: Turn, catalog: Catalog, aim: Square | nul
         if (action?.type === "attack" && action.outcome === "block")
             return ["Blocked!", "Strike from behind to avoid blocks."];
         if (action?.type === "attack" && game.lesson?.step === 1)
-            return [action.damage + " damage!", "Defeat all six enemies to win."];
+            return [action.damage + " damage!", "Face an enemy for a better block chance."];
         if (action?.type === "attack")
             return [
                 action.damage + " damage!",

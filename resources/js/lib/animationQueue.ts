@@ -1,4 +1,4 @@
-import type { AttackEvent, GameEvent, SkillEvent, Tile } from "../types";
+import type { AttackEvent, Facing, GameEvent, SkillEvent, Tile } from "../types";
 
 export const TIMING = {
     hopMs: 160,
@@ -57,6 +57,7 @@ export type BoardUnit = {
     y: number;
     hp?: number;
     max_hp?: number;
+    facing?: Facing;
 };
 
 export function detectConfirmedSwap(
@@ -90,6 +91,7 @@ export type UnitPose = {
     x: number;
     y: number;
     hp?: number;
+    facing?: Facing;
     lift: number;
     tip: number;
     sink: number;
@@ -189,6 +191,24 @@ function clamp01(value: number): number {
 
 function manhattan(a: { x: number; y: number }, b: { x: number; y: number }): number {
     return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+}
+
+// GameEngine::direction uses the longer axis, with vertical winning ties.
+function bearing(dx: number, dy: number): Facing {
+    if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? "east" : "west";
+    return dy > 0 ? "south" : "north";
+}
+
+// A strike turns the miniature only for its animation. Blocking always uses
+// the guard the server committed at the end of a move or facing action.
+function lookAt(actor: UnitPose, target: UnitPose) {
+    const guard = actor.facing;
+    if (actor.x !== target.x || actor.y !== target.y) {
+        actor.facing = bearing(target.x - actor.x, target.y - actor.y);
+    }
+    return () => {
+        actor.facing = guard;
+    };
 }
 
 function poseAt(x: number, y: number): UnitPose {
@@ -322,6 +342,7 @@ export function createAnimationQueue(options: QueueOptions) {
                 ? { ...prior, x: unit.x, y: unit.y }
                 : poseAt(unit.x, unit.y);
             poses[unit.id].hp = unit.hp;
+            if (unit.facing) poses[unit.id].facing = unit.facing;
             owners[unit.id] = unit.owner_id;
         }
     }
@@ -541,28 +562,36 @@ export function createAnimationQueue(options: QueueOptions) {
                         const frac = clamp01((elapsed - hop * ms(TIMING.hopMs)) / ms(TIMING.hopMs));
                         const from = path[hop];
                         const to = path[hop + 1] ?? path[hop];
+                        pose.facing = bearing(to[0] - from[0], to[1] - from[1]);
                         pose.x = lerp(from[0], to[0], frac);
                         pose.y = lerp(from[1], to[1], frac);
                         pose.lift = Math.sin(Math.PI * frac) * 0.16;
                     },
                     end() {
                         const pose = ensurePose(event.unit_id);
+                        pose.facing =
+                            event.facing ??
+                            bearing(event.to[0] - event.from[0], event.to[1] - event.from[1]);
                         pose.x = event.to[0];
                         pose.y = event.to[1];
                         pose.lift = 0;
                     },
                 });
             } else if (event.type === "attack") {
-                const motion = attackMotion(event);
+                let motion: ReturnType<typeof attackMotion>;
+                let restore: (() => void) | undefined;
                 const float = attackFloat(event);
                 let spawned = false;
                 next.push({
                     type: "attack",
-                    duration: reducedMotion ? 0 : motion.duration,
+                    duration: 0,
                     start() {
+                        // An earlier move in this batch can bring the attacker into melee.
+                        motion = attackMotion(event);
+                        this.duration = reducedMotion ? 0 : motion.duration;
+                        restore = lookAt(ensurePose(event.unit_id), ensurePose(event.target_id));
                         if (event.owner_id !== viewerId) holdOpponentBanner(event.owner_id);
                         if (reducedMotion) {
-                            const target = poses[event.target_id];
                             const tile = tileOf(event.target_id);
                             spawnFloat(
                                 {
@@ -652,6 +681,7 @@ export function createAnimationQueue(options: QueueOptions) {
                         }
                     },
                     end() {
+                        restore?.();
                         const attacker = ensurePose(event.unit_id);
                         const target = ensurePose(event.target_id);
                         attacker.lungeX = 0;
@@ -746,9 +776,14 @@ export function createAnimationQueue(options: QueueOptions) {
                 next.push({
                     type: "face",
                     duration: reducedMotion ? 0 : ms(TIMING.faceMs),
-                    start() {},
+                    start() {
+                        if (event.owner_id !== viewerId) holdOpponentBanner(event.owner_id);
+                        ensurePose(event.unit_id).facing = event.to;
+                    },
                     run() {},
-                    end() {},
+                    end() {
+                        ensurePose(event.unit_id).facing = event.to;
+                    },
                 });
             } else if (event.type === "status_tick") {
                 next.push({
@@ -811,15 +846,17 @@ export function createAnimationQueue(options: QueueOptions) {
 
     function skillBeat(event: SkillEvent): Beat {
         const vfx = skillVfx(event.skill);
+        let restore: (() => void) | undefined;
         let spawned = false;
         return {
             type: "skill",
             duration: reducedMotion ? 0 : ms(TIMING.projectileMs),
             start() {
                 if (event.owner_id !== viewerId) holdOpponentBanner(event.owner_id);
-                const from = poses[event.unit_id] ?? poseAt(0, 0);
-                const targetId = event.target_ids[0];
-                const to = (targetId && poses[targetId]) || from;
+                const from = ensurePose(event.unit_id);
+                const targetId = event.skill === "Rally" ? undefined : event.target_ids[0];
+                const to = targetId ? ensurePose(targetId) : from;
+                restore = lookAt(from, to);
                 spawnEffect(
                     {
                         kind: vfx.kind,
@@ -835,6 +872,7 @@ export function createAnimationQueue(options: QueueOptions) {
             },
             run() {},
             end() {
+                restore?.();
                 if (!spawned) spawnSkillFloats(event);
             },
         };

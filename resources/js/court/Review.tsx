@@ -83,7 +83,12 @@ export default function Review({
     const other = game.state.players.find((p) => p.id !== perspective);
     const before = boundaries.filter((i) => i < index).at(-1);
     const after = boundaries.find((i) => i > index);
+    const guard =
+        event?.type === "face" && unit
+            ? catalog[unit.character_id].name + " faces " + event.to + "."
+            : undefined;
     const outcome =
+        guard ||
         log.at(-1)?.text ||
         (state.phase === "battle"
             ? state.players.find((p) => p.id === state.turn_player_id)?.name + " to play."
@@ -281,6 +286,7 @@ export default function Review({
                         catalog={catalog}
                         facts={facts}
                         mine={perspective === inspecting.owner_id}
+                        flipped={perspective !== state.host_id}
                         active={state.active_unit_id === inspecting.id}
                     />
                 </Overlay>

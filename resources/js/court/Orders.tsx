@@ -7,7 +7,8 @@ import {
     ShieldCheckIcon,
 } from "@heroicons/react/20/solid";
 import { type ReactNode } from "react";
-import type { Game, Catalog, Unit } from "../types";
+import type { Game, Catalog, Facing, Unit } from "../types";
+import FacingChoices from "./FacingChoices";
 import { portrait, Emblem, Gilt, type EmblemName } from "./Art";
 import { commandOptions, hint, recap, type Intent, type Square, type Turn } from "./turn";
 
@@ -67,6 +68,8 @@ interface Props {
     end: () => void;
     undo: () => void;
     face: () => void;
+    faceAndFinish: (direction: Facing) => void;
+    preview: (direction?: Facing) => void;
     deploy: () => void;
     children?: ReactNode;
 }
@@ -85,6 +88,8 @@ export default function Orders({
     end,
     undo,
     face,
+    faceAndFinish,
+    preview,
     deploy,
     children,
 }: Props) {
@@ -96,7 +101,7 @@ export default function Orders({
     const ready = step === "end";
     const [title, detail] = hint(game, turn, catalog, aim);
     const undoable = !!state.move_origin && !state.acted;
-    const faceable = (!!turn.active || ready) && !!turn.legal?.facing.length;
+    const faceable = !turn.canFinishFacing && (!!turn.active || ready) && !!turn.legal?.facing.length;
     const phaseIcon: EmblemName = ready
         ? "end"
         : step === "attack" || step === "skill" || step === "move"
@@ -138,7 +143,17 @@ export default function Orders({
                                 </div>
                             </button>
                             <Resources unit={piece} />
-                            {!placement && (
+                            {turn.canFinishFacing && (
+                                <FacingChoices
+                                    variant="finish"
+                                    piece={piece}
+                                    flipped={viewer !== state.host_id}
+                                    disabled={locked}
+                                    onChoose={faceAndFinish}
+                                    onPreview={preview}
+                                />
+                            )}
+                            {!placement && !turn.canFinishFacing && (
                                 <div className="action-slots" role="group" aria-label="Commands">
                                     {commandOptions(game, turn).map(
                                         ({ mode, available, label, detail, result }) => (

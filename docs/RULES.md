@@ -18,7 +18,9 @@ Specialists drafted as loans are recorded as reward candidates. Match persistenc
 
 The board is 8 × 8. Host deploys in rows 6 and 7, guest in rows 0 and 1. Moving onto another friendly deployment tile swaps units. Ready locks that player's deployment. Both must ready before battle; host acts first.
 
-The player activates one living champion free of stun and recovery. A move, facing change, attack or special commits that champion. Move once and take one combat action in either order. Facing may be adjusted during the activation. The player can pass, including after moving. In solo play a fully stunned or resting team automatically passes after a short notice. Multiplayer always requires a manual handoff. Each living champion regains five mana at the end of its owner’s turn, capped at maximum.
+The player activates one living champion free of stun and recovery. A move, facing change, attack or special commits that champion. Move once and take one combat action in either order. The compass changes facing during the activation. A player can pass, including after moving. In solo play a fully stunned or resting team automatically passes after a short notice. Multiplayer always waits for the player to hand over. Each living champion regains five mana at the end of its owner’s turn, capped at maximum.
+
+Once the active champion has no move, attack or useful special left, **Face & finish** offers four poses. Picking one sets the defensive facing and ends the turn in one action. **End turn** keeps the current direction. The board shows a back when a champion faces up and a face when they look down. A champion briefly faces a target during a strike or cast, then resumes the saved guard.
 
 In practice, a player can undo their own move before combat. Undo restores the original square, facing and prior activation. It cannot reverse a roll, special or opponent action. Multiplayer moves are final.
 

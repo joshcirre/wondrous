@@ -1,14 +1,40 @@
 import { Link } from "@inertiajs/react";
-import { type ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import Deadline from "../components/Deadline";
-import type { Game } from "../types";
-import { type Turn } from "./turn";
+import type { Facing, Game } from "../types";
+import { facing, type Turn } from "./turn";
 
 export const art = "/images/court/";
 export function portrait(id: string, rival = false) {
     const team = rival && ["rogue", "herald", "pyromancer"].includes(id) ? "red-" : "";
     return art + "heroes/" + team + id + ".webp";
 }
+
+/** Square frames in compass order. One download covers every turn and preview. */
+export function Figurine({
+    characterId,
+    direction,
+    rival = false,
+    className = "",
+    ...props
+}: Omit<ComponentProps<"img">, "src" | "srcSet" | "style"> & {
+    characterId: string;
+    direction: Facing;
+    rival?: boolean;
+}) {
+    return (
+        <img
+            className={"champion-pose " + className}
+            alt=""
+            draggable={false}
+            {...props}
+            data-facing={direction}
+            src={art + "poses/" + (rival ? "red-" : "") + characterId + ".webp"}
+            style={{ objectPosition: (facing.indexOf(direction) * 100) / 3 + "% 50%" }}
+        />
+    );
+}
+
 export type EmblemName =
     | "move"
     | "attack"

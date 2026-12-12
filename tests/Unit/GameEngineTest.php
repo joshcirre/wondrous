@@ -415,6 +415,7 @@ class GameEngineTest extends TestCase
         self::assertSame([3, 2], $move['to']);
         self::assertSame([[3, 4], [4, 4], [4, 3], [4, 2], [3, 2]], $move['path']);
         self::assertNotSame([[3, 4], [3, 3], [3, 2]], $move['path']);
+        self::assertSame('north', $move['facing']);
     }
 
     public function test_attack_emits_hit_miss_and_block_with_the_engine_rolls(): void
@@ -510,6 +511,50 @@ class GameEngineTest extends TestCase
         self::assertSame('north', $face['from']);
         self::assertSame('west', $face['to']);
         self::assertSame(1, $face['owner_id']);
+    }
+
+    public function test_finishing_direction_is_part_of_the_handoff_and_changes_the_next_attack(): void
+    {
+        $e = $this->engine();
+        $s = $e->apply($this->duel(), 1, 'attack', ['unit_id' => '1-warden', 'target_id' => '2-warden']);
+        foreach (['north' => 40, 'east' => 20, 'south' => 0, 'west' => 20] as $facing => $chance) {
+            $next = $e->apply($s, 1, 'end_turn', ['unit_id' => '1-warden', 'facing' => $facing]);
+            self::assertSame(['face', 'turn_start'], array_column($next['events'], 'type'));
+            self::assertSame($facing, $next['events'][0]['to']);
+            self::assertSame($facing, $next['units'][0]['facing']);
+            self::assertSame($s['last_action'], $next['previous_turn']['action']);
+            self::assertSame(2, $next['turn_player_id']);
+            self::assertSame(2, $next['turn_number']);
+            self::assertNull($next['active_unit_id']);
+            self::assertSame(1, $next['units'][0]['recovery']);
+            $reply = $e->apply($next, 2, 'attack', ['unit_id' => '2-warden', 'target_id' => '1-warden']);
+            self::assertSame($chance, $reply['last_action']['roll']['block_chance']);
+        }
+        $plain = $e->apply($s, 1, 'end_turn');
+        self::assertSame(['turn_start'], array_column($plain['events'], 'type'));
+        self::assertSame('north', $plain['units'][0]['facing']);
+    }
+
+    public function test_finish_cannot_activate_a_piece_or_turn_another_one(): void
+    {
+        $e = $this->engine();
+        $s = $this->battle();
+        $id = $s['units'][0]['id'];
+        $active = $e->apply($s, 1, 'face', ['unit_id' => $id, 'facing' => 'east']);
+        foreach ([
+            [$s, ['unit_id' => $id, 'facing' => 'north']],
+            [$active, ['unit_id' => $s['units'][1]['id'], 'facing' => 'south']],
+            [$active, ['unit_id' => $id, 'facing' => 'up']],
+            [$active, ['unit_id' => $id, 'facing' => null]],
+            [$active, ['facing' => 'south']],
+        ] as [$before, $payload]) {
+            try {
+                $e->apply($before, 1, 'end_turn', $payload);
+                self::fail('Invalid guard handed over play.');
+            } catch (GameRuleException $error) {
+                self::assertNotEmpty($error->getMessage());
+            }
+        }
     }
 
     public function test_ready_and_end_turn_emit_turn_start(): void

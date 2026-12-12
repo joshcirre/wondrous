@@ -46,7 +46,7 @@ export type Unit = {
     max_hp: number;
     mana: number;
     max_mana: number;
-    facing: string;
+    facing: Facing;
     recovery: number;
     cooldown: number;
     statuses: Record<string, number>;
@@ -68,6 +68,8 @@ export type MoveEvent = {
     from: Tile;
     to: Tile;
     path: Tile[];
+    /** Final guard, including an undo. Absent on older replay frames. */
+    facing?: Facing;
 };
 export type FaceEvent = {
     type: "face";
@@ -213,7 +215,7 @@ export type UnitOptions = {
     moves: LegalMove[];
     attack: LegalAttack[];
     skill: LegalSkill;
-    facing: Array<"north" | "east" | "south" | "west">;
+    facing: Facing[];
 };
 export type LegalOptions = {
     version: number;

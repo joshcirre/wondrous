@@ -174,6 +174,78 @@ describe("createAnimationQueue", () => {
         assert.equal(q.view().currentType, "attack");
     });
 
+    it("turns around each corner, then settles on the server's guard", () => {
+        const { q, time } = queue();
+        q.pushEvents([moveEvent({
+            path: [[3, 7], [4, 7], [4, 6], [4, 5], [3, 5]],
+            facing: "north",
+        })], { units });
+        const pose = () => q.view().poses["1-ranger"];
+        for (const [hop, direction] of ["east", "north", "north", "west"].entries()) {
+            time.set((hop + 0.5) * TIMING.hopMs);
+            q.advance();
+            assert.equal(pose().facing, direction);
+        }
+        q.advance(time.add(TIMING.hopMs / 2));
+        assert.equal(pose().facing, "north");
+        assert.equal(q.isInputLocked(), false);
+    });
+
+    it("sequences a turn, an attack, a cast and a defensive turn without leaking the final pose", () => {
+        const { q, time } = queue();
+        const ranger = { ...units[0], facing: "west" as const };
+        const face = { type: "face", unit_id: ranger.id, owner_id: 1, from: "west", to: "east" } as const;
+        const cast: SkillEvent = {
+            type: "skill", unit_id: ranger.id, owner_id: 1, skill: "Piercing Shot",
+            target_ids: ["2-warden"], amounts: { "2-warden": 34 }, statuses: {},
+        };
+        q.pushEvents([
+            face, attackEvent({ outcome: "miss", damage: 0 }), cast,
+            { ...face, from: "east", to: "south" },
+        ], { units: [ranger, units[2]] });
+        const pose = () => q.view().poses[ranger.id].facing;
+        assert.equal(pose(), "east");
+        q.advance(time.add(TIMING.faceMs));
+        assert.equal(pose(), "north");
+        q.advance(time.add(TIMING.projectileMs + TIMING.missSidestepMs));
+        assert.equal(q.view().currentType, "skill");
+        assert.equal(pose(), "north");
+        q.advance(time.add(TIMING.projectileMs));
+        assert.equal(pose(), "south");
+        q.advance(time.add(TIMING.faceMs));
+        assert.equal(pose(), "south");
+    });
+
+    it("aims only for the contact and measures reach from the end of a queued move", () => {
+        const { q, time } = queue();
+        q.pushEvents([moveEvent({ facing: "west" }), attackEvent()], { units });
+        q.advance(time.add(TIMING.hopMs * 2));
+        const ranger = q.view().poses["1-ranger"];
+        assert.equal(ranger.facing, "north");
+        q.advance(time.add(TIMING.meleeLungeMs));
+        assert.ok(ranger.lungeZ < 0);
+        q.advance(time.add(TIMING.hitFlashMs + TIMING.meleeStepBackMs));
+        assert.equal(ranger.facing, "west");
+        assert.equal(ranger.lungeZ, 0);
+    });
+
+    it("preserves guard for a restored move, old frames, reduced motion and skipped beats", () => {
+        const { q } = queue({ reducedMotion: true });
+        q.pushEvents([moveEvent({ facing: "south" }), attackEvent()], { units });
+        assert.equal(q.view().poses["1-ranger"].facing, "south");
+        const old = queue({ reducedMotion: true });
+        old.q.pushEvents([moveEvent()], { units });
+        assert.equal(old.q.view().poses["1-ranger"].facing, "north");
+        const stalled = queue({ watchdogMs: 50 });
+        stalled.q.pushEvents([
+            moveEvent(), attackEvent(),
+            { type: "face", unit_id: "1-ranger", owner_id: 1, from: "north", to: "west" },
+        ], { units });
+        const view = stalled.q.advance(stalled.time.add(100));
+        assert.equal(view.inputLocked, false);
+        assert.equal(view.poses["1-ranger"].facing, "west");
+    });
+
     it("spaces opponent beats about 350 ms apart", () => {
         const { q, time } = queue();
         const events: GameEvent[] = [

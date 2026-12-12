@@ -16,7 +16,10 @@ async function signIn(page: Page, name: string) {
 async function capture(page: Page, name: string) {
     if (process.env.WONDROUS_CAPTURE) {
         await page.evaluate(() => document.fonts.ready);
-        await page.screenshot({ path: "output/playwright/online-" + name + ".png", fullPage: true });
+        await page.screenshot({
+            path: "output/playwright/online-" + name + ".png",
+            fullPage: true,
+        });
     }
 }
 async function resign(page: Page, practice = false) {
@@ -25,6 +28,29 @@ async function resign(page: Page, practice = false) {
     await key(page, label).click();
     await page.getByRole("dialog").getByRole("button", { name: label }).click();
     await expect(page.locator(".result-sheet")).toBeVisible();
+}
+
+// A random draft sometimes gives the moving piece an ally-targeted spell.
+// In that case change its facing mid-turn and deliberately skip the spell.
+async function finishRight(page: Page, direction: "east" | "west") {
+    const table = page.locator(".war-table");
+    await expect(table).toHaveAttribute("data-busy", "false");
+    const actorId = await table.getAttribute("data-selected");
+    expect(actorId).toBeTruthy();
+    const button = "Face right (" + direction + ")";
+    if (await page.locator(".guard-choices").isVisible()) {
+        await key(page, button + " and end turn").click();
+    } else {
+        await key(page, "Change facing").click();
+        await key(page, button).click();
+        await expect(page.locator('[data-unit="' + actorId + '"] .figurine')).toHaveAttribute(
+            "data-facing",
+            "east",
+        );
+        await page.getByTestId("end-turn").click();
+        await page.getByRole("dialog").getByRole("button", { name: "End turn" }).click();
+    }
+    return '[data-unit="' + actorId + '"] .figurine';
 }
 
 test("two players can join by invitation, draft, arrange hidden teams and exchange turns", async ({
@@ -126,13 +152,21 @@ test("two players can join by invitation, draft, arrange hidden teams and exchan
         await tile(page, "B2").click();
         await expect(tableSelected(page)).toHaveAttribute("data-square", "B2");
         await expect(key(page, "Undo move")).toHaveCount(0);
-        await page.getByTestId("end-turn").click();
-        const modal = page.getByRole("dialog");
-        if (await modal.isVisible()) await modal.getByRole("button", { name: "End turn" }).click();
+        const hostPiece = await finishRight(page, "east");
         await ready(rival, "choose");
+        await expect(page.locator(hostPiece)).toHaveAttribute("data-facing", "east");
+        await expect(rival.locator(hostPiece)).toHaveAttribute("data-facing", "west");
         await expect(tile(rival, "B2")).toHaveClass(/occupied/);
         await expect(rival.locator(".formation-sheet")).toContainText("moved to B2");
         await capture(rival, "mobile-choose");
+        await tile(rival, "B7").tap();
+        await rival.locator(".order.move").tap();
+        await tile(rival, "B6").tap();
+        await expect(tableSelected(rival)).toHaveAttribute("data-square", "B6");
+        const guestPiece = await finishRight(rival, "west");
+        await ready(page, "choose");
+        await expect(page.locator(guestPiece)).toHaveAttribute("data-facing", "west");
+        await expect(rival.locator(guestPiece)).toHaveAttribute("data-facing", "east");
         await resign(rival);
         await expect(page.locator(".result-sheet h1")).toHaveText("Victory!");
         await capture(page, "winner");
@@ -148,6 +182,10 @@ test("two players can join by invitation, draft, arrange hidden teams and exchan
         await expect(page.locator(".square").first()).toHaveAttribute("data-square", "H1");
         await key(page, "Next turn").click();
         await expect(page.locator(".review-title")).toContainText("Turn 2");
+        await expect(page.locator(hostPiece)).toHaveAttribute("data-facing", "west");
+        await key(page, "Switch perspective").click();
+        await expect(page.locator(hostPiece)).toHaveAttribute("data-facing", "east");
+        await expect(page.locator(".guard-choice")).toHaveCount(0);
         await key(page, "Previous turn").click();
         await expect(page.locator(".review-title")).toContainText("Turn 1");
         await key(page, "First action").click();
@@ -159,6 +197,7 @@ test("two players can join by invitation, draft, arrange hidden teams and exchan
         await key(page, "Pause").click();
         await key(page, "Last action").click();
         await expect(page.locator(".review-action h2")).toHaveText("Concession");
+        await expect(page.locator(guestPiece)).toHaveAttribute("data-facing", "west");
         await page.setViewportSize({ width: 390, height: 844 });
         await capture(page, "mobile-review");
         await expect(key(page, "Play")).toBeInViewport({ ratio: 1 });

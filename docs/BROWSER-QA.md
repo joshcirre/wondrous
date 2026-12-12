@@ -6,10 +6,11 @@ Build the app with `npm run build` and stop any Vite dev server. Install the tes
 
 One server uses the local combat roller's hit sequence and one forces misses. It only works in the local environment. Remove any personal development roll override before testing. The suite creates no matches on the development server.
 
-- Chromium, WebKit and Firefox exercise the first four turns, true misses, paid follow-ups, undo, an early pass, keyboard selection, inspection, settings persistence and the help panel.
-- The layout check covers 19 sizes from 320 × 568 to 1440 × 900, including landscape phones. It checks the board, action visibility, text overlap, overflow and tile size. Seven compact sizes are checked again when the first miss reveals a special.
+- Chromium, WebKit and Firefox exercise the first four turns, true misses, paid follow-ups, undo, the compass, keyboard previews, an early pass, inspection, settings persistence and the help panel. Each engine decodes both sets of twelve strips and checks for four distinct silhouettes, visible content and clear edges.
+- A miss followed by Shield Bash must expose the four finishing poses. A single tap posts one versioned command, and reload must preserve the chosen guard. A mid-turn compass change leaves attack and undo available.
+- The layout check covers 19 sizes from 320 × 568 to 1440 × 900, including landscape phones. It checks the board, action visibility, text overlap, overflow and tile size. Seven compact sizes are checked again for the special and for four 44 px or larger finishing controls.
 - Each browser runs axe checks for the opening and its overlays, a virtual-clock check of a forced solo pass, and an interrupted network request. Only the forced-pass timing check simulates a late-game position.
-- The Chromium multiplayer test uses independent desktop and touch browser sessions. It follows an invitation through registration, alternates twelve picks, places hidden teams, locks them, exchanges turns, resigns and steps through a private replay. Saved practice checks resume, the progression into formation and draft, and the detailed timeline with WebGL disabled.
+- The Chromium multiplayer test uses independent desktop and touch browser sessions. It follows an invitation through registration, alternates twelve picks, places hidden teams, locks them, exchanges turns, verifies opposite screen directions on each device, resigns and steps through a private replay from both sides. Saved practice checks resume, the progression into formation and draft, and the detailed timeline with WebGL disabled.
 
 The default test servers log broadcast notifications so that the polling fallback is exercised. To verify sockets too, build with the local Reverb settings and start the matching Reverb instance. Then run the following command.
 

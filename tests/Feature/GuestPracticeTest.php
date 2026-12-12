@@ -73,7 +73,28 @@ class GuestPracticeTest extends TestCase
         self::assertNull($undo['state']['active_unit_id']);
         self::assertFalse($undo['state']['moved']);
         self::assertSame([[1, 5], [2, 5], [3, 5]], $undo['state']['events'][0]['path']);
+        self::assertSame('north', $undo['state']['events'][0]['facing']);
         $this->play($undo, 'move', ['unit_id' => '1-ranger', 'x' => 4, 'y' => 6])->assertOk();
+    }
+
+    public function test_facing_and_handoff_are_a_single_versioned_command(): void
+    {
+        $opening = $this->getJson('/practice/state')->json('game');
+        $knight = ['unit_id' => '1-knight'];
+        $guard = $knight + ['facing' => 'east'];
+        $move = $this->play($opening, 'move', $knight + ['x' => 1, 'y' => 5])->assertOk()->json('game');
+        $this->play($move, 'end_turn', $knight + ['facing' => 'up'])->assertUnprocessable();
+        $this->play($move, 'end_turn', ['unit_id' => '1-ranger', 'facing' => 'east'])->assertUnprocessable();
+        $next = $this->play($move, 'end_turn', $guard)->assertOk()->json('game');
+        self::assertSame($move['version'] + 1, $next['version']);
+        self::assertSame('face', $next['state']['events'][0]['type']);
+        self::assertSame('west', $next['state']['events'][0]['from']);
+        self::assertSame('east', $next['state']['events'][0]['to']);
+        self::assertSame('turn_start', $next['state']['events'][1]['type']);
+        $this->play($move, 'end_turn', $guard)->assertConflict();
+        $fresh = $this->getJson('/practice/state')->json('game');
+        self::assertSame($next['version'], $fresh['version']);
+        self::assertSame('east', collect($fresh['state']['units'])->firstWhere('id', '1-knight')['facing']);
     }
 
     public function test_miss_offers_a_single_guaranteed_special_even_during_the_first_lesson(): void

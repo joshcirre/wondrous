@@ -15,7 +15,7 @@ import Prepare, { Result } from "../court/Prepare";
 import { useMatch } from "../court/useMatch";
 import { getTurn, isHere, type Intent, type Square } from "../court/turn";
 import { sound, unlockSound } from "../court/sound";
-import type { Game as Match, Shared, Unit } from "../types";
+import type { Facing, Game as Match, Shared, Unit } from "../types";
 import "../../css/court.css";
 
 function preferences(): Preferences {
@@ -89,6 +89,7 @@ function MatchPage({
     const [prefs, setPrefs] = useState(preferences);
     const [modal, open] = useState<Modal>(null);
     const [aim, setAim] = useState<Square | null>(null);
+    const [previewFacing, preview] = useState<Facing>();
     const [selected, select] = useState<string | null>(null);
     const [intent, setIntent] = useState<Intent | null>(null);
     const watching = !!playback?.opponent;
@@ -119,6 +120,7 @@ function MatchPage({
     useEffect(() => {
         setIntent(null);
         setAim(null);
+        preview(undefined);
     }, [game.version]);
     useEffect(() => {
         if (finished && !playback) sound(state.winner_id === viewer ? "victory" : "loss");
@@ -168,6 +170,10 @@ function MatchPage({
         if (locked || !turn.myTurn || state.phase !== "battle") return;
         if (!state.acted && step !== "end") open("pass");
         else void command("end_turn");
+    }
+    function faceAndFinish(direction: Facing) {
+        if (locked || !turn.canFinishFacing || !piece) return;
+        void command("end_turn", { unit_id: piece.id, facing: direction });
     }
     const undo = () => {
         if (state.move_origin && piece) void command("undo_move", { unit_id: piece.id });
@@ -322,6 +328,7 @@ function MatchPage({
                         playback={playback}
                         finish={finishAnimation}
                         coordinates={prefs.coordinates}
+                        previewFacing={turn.canFinishFacing && !modal ? previewFacing : undefined}
                         showFacing={prefs.facing || game.lesson?.step === 3 || modal === "face"}
                     />
                     <Orders
@@ -336,6 +343,8 @@ function MatchPage({
                         end={end}
                         undo={undo}
                         face={() => open("face")}
+                        faceAndFinish={faceAndFinish}
+                        preview={preview}
                         inspect={inspect}
                         choose={choose}
                         deploy={() => void command("ready")}

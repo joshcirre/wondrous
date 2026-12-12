@@ -36,6 +36,8 @@ The live court uses a fixed, keyboard-operable 8 × 8 button grid. Decorative We
 
 The input hook owns a single in-flight command and waits for confirmed results. The board runs an animation loop only while it is playing events. The queue starts from the prior board, replays paths in order and changes health at impact. An interrupted connection triggers a state read. The client never resends a command automatically. Browser preferences store sound, coordinates and facing arrows locally.
 
+The renderer reads one four-frame WebP strip per champion and team. Its screen direction and the compass share the same half-turn transform for the second seat. During playback, each hop points along the path, strikes and casts temporarily face the target, and a confirmed guard persists. The `end_turn` command accepts an optional facing for the active champion. The server records the turn and handoff together so a client cannot disconnect between them.
+
 The same illustration renders replays. The detailed replay loads the original Three.js tabletop on demand if WebGL 2 is available. Other views require no GPU context or external model, texture or font server. Echo and Pusher load on demand for the signed-in lobby and multiplayer.
 
 ## MVP boundaries

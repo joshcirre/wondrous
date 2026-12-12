@@ -14,7 +14,8 @@ The board and command panel describe one decision at a time. A square stays in t
 | Violet target | Spend mana on a special. The badge previews damage. |
 | Green target | Aid an ally. Healing previews stop at maximum health. |
 | Check on a command | That action was spent. An amber cross shows a miss. A shield shows a block. |
-| Green End turn button | The main action is complete. Hand the turn to the other side. |
+| Four poses under Face & finish | Choose which side to guard. The gold outline marks the current direction. Choosing any pose ends the turn. |
+| Green End turn button | Keep your current direction and hand over play. |
 | Red ribbon | The other side is playing. The board animates resolved events in order. |
 | Grey miniature with Zz or a star | Resting or stunned. Inspect the piece for duration and other effects. |
 
@@ -31,9 +32,15 @@ After the opening you normally choose a champion yourself. If exactly one champi
 
 - Tap, click or focus a square and press Enter or Space. Arrow keys move the board cursor. Tab leaves the board for the controls.
 - M, A and S select Move, Attack and Special when available. Z takes back a practice move before combat. E ends the turn. Passing with an unspent action asks for confirmation.
-- The compass changes facing. This commits the champion. The menu can keep facing arrows and coordinates visible.
+- The compass turns a champion mid-turn. Hover a pose or use Tab to enter the group and the arrow keys to preview a direction. A click, tap or Enter commits it. The menu can keep facing arrows and coordinates visible.
 - Choose a portrait to inspect stats, statuses and the special. Press ? for help and Escape to close. The menu also holds the battle log, sound and fullscreen where supported.
 - Replays support stepping, jumping between turns, changing perspective and speed. With focus off the controls, Space toggles playback and Left or Right steps an action.
+
+## Why the final choice stays with the player
+
+A Warden can block 40% of basic hits from the front, 20% from the side and none from behind. Automatically passing after an attack took away that decision. A separate compass dialog followed by End turn took three clicks. The four finishing poses take one click and leave every board square visible, even in a corner or when an enemy stands next to the champion.
+
+The poses replace spent commands only when the selected champion is committed and has no useful actions left. An unused move, a special after a miss and practice undo stay available whenever legal. The normal End turn button keeps its position.
 
 ## Implementation
 

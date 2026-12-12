@@ -3,6 +3,8 @@ import AxeBuilder from "@axe-core/playwright";
 
 const tile = (page: Page, coord: string) => page.locator('[data-square="' + coord + '"]');
 const table = (page: Page) => page.locator(".war-table");
+const guards = (page: Page) => page.getByRole("group", { name: "Face and finish" });
+const knight = (page: Page) => page.locator('[data-unit="1-knight"] .figurine');
 async function ready(page: Page, step: string) {
     await expect(table(page)).toHaveAttribute("data-step", step);
     await expect(table(page)).toHaveAttribute("data-busy", "false");
@@ -38,6 +40,61 @@ const compactSizes = [
     [568, 320],
     [640, 360],
 ];
+test("each team has four distinct, transparent frames for every champion", async ({ page }) => {
+    await page.goto("/");
+    const sheets = await page.evaluate(async () => {
+        const response = await fetch("/", { headers: { "X-Inertia": "true" } });
+        const ids = Object.keys((await response.json()).props.catalog);
+        const results = [];
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+        for (const id of ids.flatMap((name) => [name, "red-" + name])) {
+            const sheet = new Image();
+            sheet.src = "/images/court/poses/" + id + ".webp";
+            await sheet.decode();
+            canvas.width = sheet.naturalWidth;
+            const size = (canvas.height = sheet.naturalHeight);
+            ctx.drawImage(sheet, 0, 0);
+            const fingerprints = new Set<number>();
+            let clearEdges = true;
+            let filled = true;
+            for (let frame = 0; frame < 4; frame++) {
+                const pixels = ctx.getImageData(frame * size, 0, size, size).data;
+                let hash = 0,
+                    count = 0;
+                for (let i = 0; i < size * size; i++) {
+                    const alpha = pixels[i * 4 + 3];
+                    if (!alpha) continue;
+                    const x = i % size,
+                        y = Math.floor(i / size);
+                    if (x === 0 || x === size - 1 || y === 0 || y === size - 1) clearEdges = false;
+                    if (alpha > 128) count++;
+                    hash = (Math.imul(hash, 31) + alpha + i) | 0;
+                }
+                fingerprints.add(hash);
+                if (count < size * size * 0.2) filled = false;
+            }
+            results.push({
+                id,
+                ratio: canvas.width / size,
+                frames: fingerprints.size,
+                clearEdges,
+                filled,
+            });
+        }
+        return results;
+    });
+    expect(sheets).toHaveLength(24);
+    for (const sheet of sheets) {
+        expect(sheet, sheet.id).toMatchObject({
+            ratio: 4,
+            frames: 4,
+            clearEdges: true,
+            filled: true,
+        });
+    }
+});
+
 test("the board and primary action are visible at phone, tablet and desktop sizes", async ({
     page,
 }) => {
@@ -83,6 +140,8 @@ test("play directly from the glade through all four guided turns", async ({ page
     await tile(page, "D5").locator(".strike-mark").click();
     await ready(page, "end");
     await expect(page.locator(".instruction")).toContainText("20 damage");
+    await expect(guards(page).getByRole("button")).toHaveCount(4);
+    await expect(knight(page)).toHaveAttribute("data-facing", "north");
     await expect(page.locator(".finish-turn.go")).toBeEnabled();
     await page.getByTestId("end-turn").click();
     await expect(table(page)).toHaveAttribute("data-step", "wait");
@@ -92,6 +151,8 @@ test("play directly from the glade through all four guided turns", async ({ page
     await expect(page.locator('[data-unit="1-knight"]')).toHaveClass(/resting/);
     await tile(page, "E5").click();
     await ready(page, "end");
+    await expect(page.locator(".order.move")).toBeEnabled();
+    await expect(guards(page)).toHaveCount(0);
     await page.getByTestId("end-turn").click();
     await ready(page, "move");
     await expect(page.locator(".instruction")).toContainText("Sneak behind");
@@ -107,8 +168,9 @@ test("play directly from the glade through all four guided turns", async ({ page
     await expect(page.locator(".instruction")).toContainText("Arcane Lance");
     await page.locator(".square.target").first().click();
     await ready(page, "end");
-    await expect(page.locator(".order.attack small")).toHaveText("Skipped");
-    await expect(page.locator(".order.skill small")).toHaveText("Used");
+    await expect(guards(page)).toBeVisible();
+    await expect(page.locator(".instruction")).toContainText("Arcane Lance!");
+    await expect(page.locator(".order")).toHaveCount(0);
     await expect(page.getByRole("meter", { name: "Mana" })).toHaveAttribute("aria-valuenow", "45");
     await page.getByTestId("end-turn").click();
     await ready(page, "choose");
@@ -129,6 +191,7 @@ test("a genuine miss offers a paid special on the same piece, including on touch
     await ready(page, "skill");
     await fitsScreen(page);
     await expect(page.locator(".instruction")).toContainText("Miss! Try Shield Bash");
+    await expect(guards(page)).toHaveCount(0);
     await expect(page.locator(".order.attack .miss-mark")).toBeVisible();
     await expect(page.locator(".order.attack")).toBeDisabled();
     await expect(page.locator(".order.skill")).toHaveAttribute("aria-pressed", "true");
@@ -147,13 +210,41 @@ test("a genuine miss offers a paid special on the same piece, including on touch
     await expect(page.locator(".instruction")).toContainText("13 damage · Stunned for one turn");
     await expect(page.getByRole("meter", { name: "Mana" })).toHaveAttribute("aria-valuenow", "30");
     await expect(page.locator('[data-unit="-1-warden"] .stun')).toBeVisible();
-    await expect(page.locator(".order.skill")).toBeDisabled();
+    await expect(page.locator(".order.skill")).toHaveCount(0);
     await page.reload();
     await ready(page, "end");
-    await expect(page.locator(".order.attack small")).toHaveText("Missed");
-    await expect(page.locator(".order.skill small")).toHaveText("Used");
-    await page.getByTestId("end-turn").click();
+    await expect(page.locator(".instruction")).toContainText("Shield Bash!");
+    await expect(guards(page)).toBeVisible();
+    for (const [width, height] of compactSizes) {
+        await page.setViewportSize({ width, height });
+        await fitsScreen(page);
+        const buttons = await guards(page)
+            .getByRole("button")
+            .evaluateAll((items) =>
+                items.map((item) => {
+                    const r = item.getBoundingClientRect();
+                    const parent = item.parentElement!.getBoundingClientRect();
+                    return r.width >= 44 && r.height >= 44 && r.right <= parent.right + 0.5;
+                }),
+            );
+        expect(buttons, width + "×" + height).toEqual([true, true, true, true]);
+    }
+    await page.setViewportSize(original);
+    const commands: object[] = [];
+    page.on("request", (r) => {
+        if (r.method() === "POST" && r.url().endsWith("/actions")) commands.push(r.postDataJSON());
+    });
+    const right = guards(page).getByRole("button", { name: /Face right/ });
+    if (isMobile) await right.tap();
+    else await right.click();
     await ready(page, "move");
+    expect(commands).toEqual([
+        expect.objectContaining({ type: "end_turn", unit_id: "1-knight", facing: "east" }),
+    ]);
+    await expect(knight(page)).toHaveAttribute("data-facing", "east");
+    await page.reload();
+    await ready(page, "move");
+    await expect(knight(page)).toHaveAttribute("data-facing", "east");
     await expect(page.locator(".hero-cover")).toContainText("Ashen Ranger");
     await expect(tile(page, "B6")).toHaveClass(/occupied/);
     // Stun changes the computer's answer. All later lessons must still be playable.
@@ -184,6 +275,71 @@ test("a genuine miss offers a paid special on the same piece, including on touch
     await play("B6");
     await ready(page, "end");
 });
+test("facing previews are local and the compass keeps the attack and undo available", async ({
+    page,
+    isMobile,
+}) => {
+    await page.goto("/");
+    await ready(page, "move");
+    await expect(knight(page)).toHaveAttribute("data-facing", "north");
+    await expect(page.locator('[data-unit="-1-knight"] .figurine')).toHaveAttribute(
+        "data-facing",
+        "south",
+    );
+    await tile(page, "D4").click();
+    await ready(page, "attack");
+    await page.getByRole("button", { name: "Change facing" }).click();
+    const dial = page.getByRole("dialog");
+    const right = dial.getByRole("button", { name: /Face right/ });
+    if (!isMobile) {
+        await right.hover();
+        await expect(dial.locator(".champion-pose")).toHaveAttribute("data-facing", "east");
+        await expect(knight(page)).toHaveAttribute("data-facing", "north");
+    }
+    await right.click();
+    await ready(page, "attack");
+    await expect(knight(page)).toHaveAttribute("data-facing", "east");
+    await expect(tile(page, "D5")).toHaveClass(/target/);
+    await page.getByRole("button", { name: "Undo move" }).click();
+    await ready(page, "move");
+    await expect(knight(page)).toHaveAttribute("data-facing", "north");
+
+    await tile(page, "B3").click();
+    await ready(page, "end");
+    await expect(guards(page)).toBeVisible();
+    await expect(knight(page)).toHaveAttribute("data-facing", "west");
+    await expect(page.getByRole("button", { name: "Undo move" })).toBeEnabled();
+    const posts: string[] = [];
+    page.on("request", (r) => {
+        if (r.method() === "POST" && r.url().endsWith("/actions")) posts.push(r.postDataJSON().type);
+    });
+    if (!isMobile) {
+        const positions = new Set<string>();
+        for (const direction of ["north", "south", "west", "east"]) {
+            const control = guards(page).getByRole("button", { name: new RegExp(direction) });
+            await control.hover();
+            await expect(knight(page)).toHaveAttribute("data-facing", direction);
+            positions.add(await knight(page).evaluate((e) => getComputedStyle(e).objectPosition));
+        }
+        expect(positions.size).toBe(4);
+        await page.mouse.move(1, 1);
+        await expect(knight(page)).toHaveAttribute("data-facing", "west");
+        await guards(page)
+            .getByRole("button", { name: /Face left/ })
+            .focus();
+        await page.keyboard.press("Tab");
+        await expect(knight(page)).toHaveAttribute("data-facing", "north");
+        await page.keyboard.press("ArrowRight");
+        await expect(guards(page).getByRole("button", { name: /Face right/ })).toBeFocused();
+        await expect(knight(page)).toHaveAttribute("data-facing", "east");
+    }
+    expect(posts).toEqual([]);
+    await page.getByTestId("end-turn").click();
+    await ready(page, "attack");
+    expect(posts).toEqual(["end_turn"]);
+    await expect(knight(page)).toHaveAttribute("data-facing", "west");
+});
+
 test("keyboard, inspection, settings and early handoff", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");

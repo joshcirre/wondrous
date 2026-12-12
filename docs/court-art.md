@@ -1,12 +1,12 @@
 # Wondrous court art
 
-The game loads 58 WebP files from [the court asset directory](../public/images/court). The board and scenery are separate illustrations. The grid, labels, health bars, buttons, focus rings, damage numbers and effects come from the game at runtime. Team colors survive a change of perspective. The player always controls the blue bases.
+The game draws from 82 WebP files in [the court asset directory](../public/images/court). The board and scenery are separate illustrations. The grid, labels, health bars, buttons, focus rings, damage numbers and effects come from the game at runtime. Team colors survive a change of perspective. The player always controls the blue bases.
 
 ## Source sheets and export
 
 The illustrations were generated with OpenAI ImageGen for this game. Each section records the source sheet name, the shipping paths relative to the court directory and the final generation prompt. The larger PNG sources are optional for development. The app has no image generation dependency.
 
-Keep the two six-character sheets in reading order from top left. Trim transparent margins on each piece separately and preserve full silhouettes. Pieces use a longest edge of 260 px. The portraits use a 622 × 412 crop. The board has transparent outer corners. Its playable area must match the eight equally spaced rows and columns in `.fields` in [court.css](../resources/css/court.css). Check both perspectives at a phone size after changing it.
+Keep the two six-character sheets in reading order from top left. Trim transparent margins on each piece separately and preserve full silhouettes. The original three-quarter pieces used in the draft have a longest edge of 260 px. The portraits use a 622 × 412 crop. The board has transparent outer corners. Its playable area must match the eight equally spaced rows and columns in `.fields` in [court.css](../resources/css/court.css). Check both perspectives at a phone size after changing it.
 
 ## Sunlit Glade
 
@@ -253,6 +253,108 @@ Use case: stylized-concept. One WIDE 2:1 TRANSPARENT sprite sheet with TWO separ
 LEFT illustration centered at 25% x: a jubilant squat chibi Dawn Knight mid-leap, closed winged silver greathelm, two shiny upward happy curved cyan eyes in black visor, voluminous windswept cobalt blue plume. He triumphantly holds aloft a shining five-pointed golden star trophy with a small gold stem. Golden laurel wreath arcs on both sides under him. Tiny blue and gold confetti and twinkling light glints.
 RIGHT illustration centered at 75% x: the exact same main knight kneels on one knee wearily, forlorn slumped shoulders and head hung low, drooping blue plume draped downward, sad cyan eyes in closed black visor, leaning on his worn but beautiful cobalt blue heater shield with a gold star. Small soft blue teardrop and tiny little orange autumn leaves beside him. Charming, bittersweet, no injuries.
 Each is a separate roughly square compact graphic with matching visual weight, upper body big, very short legs. Bright polished silver and gold plate, winged helmet, blue plumed crest, rich gold trim, luxurious candy-like cel shading, thick dark ink silhouette, creamy rimlight, expertly illustrated for a premium adventure strategy Flash game. NO TEXT, no numbers, no lettering, no interface, no other character, no frame, no scene, transparent negative space between and around the separate drawings.
+```
+
+</details>
+
+## Four directions for each champion
+
+Each of the twelve source images uses the corresponding friendly and rival cutouts from `pieces/` as references, in that order. The top row belongs to the local player. The bottom row belongs to the opponent. The source columns are west, north, south and east. Each row is exported in compass order to `poses/<id>.webp` or `poses/red-<id>.webp`.
+
+Each strip is 960 × 240 px. Export four 240 px squares in north, east, south and west order. Leave 4 px around the longest dimension, center each figure horizontally and align the feet 4 px above the bottom edge. The source archive includes a PHP GD script to normalize the alpha range, trim the gutters and export the strips. [The figurine component](../resources/js/court/Art.tsx) selects the square using `object-position`. A change in direction requires no new image request.
+
+<details>
+<summary>Shared prompt and individual descriptions</summary>
+
+Insert the matching character description at the placeholder in the shared prompt.
+
+```text
+Use case: stylized-concept. Make ONE production sprite sheet with an ALPHA transparent background for an illustrated fantasy chess game. The two reference cutouts show the same original Wondrous hero in two team palettes. Draw a precise FOUR-DIRECTION TURNAROUND of that single character in EACH palette. Reference 1 is the TOP ROW. Reference 2 is the BOTTOM ROW.
+
+LANDSCAPE 2:1 ratio, exactly 4 equal columns and 2 equal rows of square cells. EXACTLY EIGHT individual full-body game miniatures, centered individually with generous transparent margins and clear gutters. Each miniature should occupy about 82 percent of its own cell height. All poses have IDENTICAL chibi proportions and height with feet on the same baseline in each row. No parts touching.
+
+BOTH rows follow THIS EXACT LEFT TO RIGHT ORDER:
+COLUMN 1: WEST. True left side PROFILE, face and toes point LEFT toward the left edge of the image.
+COLUMN 2: NORTH. Directly from BEHIND. Back of head, back of clothing and heels. Entire character faces AWAY from us. Absolutely no eyes, no face, no chest.
+COLUMN 3: SOUTH. Direct symmetrical front. Face and chest look straight toward us.
+COLUMN 4: EAST. True right side PROFILE, face and toes point RIGHT toward the right edge of the image.
+The two outside figures in each row look OUTWARD, away from each other. Head and torso, both feet, gear all turn together. This is an orthographic model sheet with one identical, stable, standing ready pose rotated physically in space. Keep the equipment in the same anatomical hands as the character turns, allowing naturally hidden props behind the body.
+
+[champion description]
+
+Keep the original hand-inked Flash fantasy illustration aesthetic EXACTLY. Rich saturated cel colors, luminous metal highlights, thick dark ink outlines all around the silhouettes, beautiful bold simplified shading, readable tiny. Camera close to horizontal, slightly above eye level, every character remains standing upright. Transparent background. No text, no numbers, no arrows, no grid, no backdrop, no drop shadows, no floor or discs. No crop, no overlapping pieces. No additional characters.
+```
+
+### knight.png
+
+```text
+Dawn Knight. A silver round helmet with gold winged side crests, black horizontal eye slit with cyan eyes, huge swept-back horsehair plume, cloth cape, short silver boots, star-emblem heater shield on the character’s RIGHT arm (at viewer left in the front view), silver sword in their LEFT hand. In the LEFT-FACING view show sword side and the plume blowing RIGHT, in the RIGHT-FACING view show shield side and plume blowing LEFT. Back shows the large plume and cape. TOP: royal blue plume, cape and shield. BOTTOM: crimson red plume, cape and shield.
+```
+
+### warden.png
+
+```text
+Iron Warden. Dark graphite cylindrical great helm with GOLD T slit on its front, small gold rivets, black plate pauldrons trimmed gold, very squat stocky body, a small square hammer hanging from the character's RIGHT hand and a very recognizable large oval shield with a gold lion on their LEFT arm (on the viewer's RIGHT in the front view). Show the ornate shield side in the left-facing profile, the hammer side in the right-facing profile. The back of the helmet is closed solid metal with rivets, zero face holes. Make a short heavy cloth tabard in team color visible on the back of his armor, gold trim and a small gold lion emblem. TOP: navy blue cloth and dark blue shield. BOTTOM: crimson red cloth and shield.
+```
+
+### rogue.png
+
+```text
+Velvet Rogue. Face in deep shadow, narrow luminous eyes inside a long floppy hood with decorative gold brim and pointed tip swept backwards, leather boots, red lower face scarf, little brown belt, short tattered cape and TWO curved silver daggers, one in each hand held outward low. Back is primarily rich folded hood and cape with gold trim. TOP: deep cobalt blue hood, cape and tunic, GOLD eyes, red lower face scarf. BOTTOM: dark scarlet hood, cape and tunic, glowing RED eyes. The point of the hood trails behind each profile as the face looks out.
+```
+
+### ranger.png
+
+```text
+Ashen Ranger. Tiny orange-haired archer with big brown eyes, pointed hood with a golden wheat emblem on the side, short cloak and brown gloves, leather boots. Curved little gold and brown bow in their LEFT hand, quiver of white-feathered arrows on the BACK. In back view, show back of pointed hood, quiver crossing back of the cape, orange curls peeking below. TOP: forest green hood tunic and cape, gold piping, brown leather. BOTTOM: wine-red cape hood and tunic with gold trim and cream lining. Keep bobbed orange curls and compact bow curved away from her body.
+```
+
+### arcanist.png
+
+```text
+Violet Arcanist. Short elderly wizard, long white beard and curled mustache, thick white eyebrows, oversized gold-star-patterned floppy pointy hat with a big brim and gold buckle. Short wooden staff with a VIOLET diamond crystal at top in his LEFT hand. Free right hand held out. Back view shows back of his starry hat and cloak and a little white hair without any beard or face. TOP: rich purple robes, purple hat and cape with scattered big gold stars. BOTTOM: dark scarlet robes and hat with big gold stars and ivory lining. Both with violet crystals.
+```
+
+### cleric.png
+
+```text
+Sun Cleric. Little warm tan-skinned woman with dark brown wavy hair, round ivory hood with golden sun emblem centered on front, white bell sleeves with golden hems and white outer cloak. Her LEFT hand holds a gold staff with bright yellow sun ornament at head height. Back of hood ivory with gold trim and a sun symbol on the cape. TOP: white, gold and vivid sun-YELLOW. BOTTOM: white, gold and ruby RED trims and red inner tunic, bright red panel with yellow sun emblem on back.
+```
+
+### pikeman.png
+
+```text
+Thorn Pikeman. Small elf lancer, pointed ears, golden windswept hair, ornate low green-and-gold leaf and feather helmet, scale armor, brown boots, leaf tabard, tattered cape blowing behind. Compact vertical spear in LEFT hand, point at head height. TOP: green leaf helmet with green feather, green scale armor and cape. BOTTOM: black armor with red plume, cape, scarf and tabard. Both have gold trim, blond hair and green eyes. Back shows hair, helmet and cape.
+```
+
+### herald.png
+
+```text
+Crown Herald. Plump cheerful man with short brown hair and thick cinnamon beard, enormous gold crown, fur-trimmed velvet mantle, blowing a little golden trumpet with a fleur-de-lis banner held up at mouth level. Left profile trumpet points LEFT, cape trails right. Right profile trumpet points RIGHT, cape trails left. Front view looks head on, raised trumpet slants toward viewer right. In back view show back of crown, hair and ermine cloak bearing a gold fleur-de-lis, trumpet barely visible. TOP: sapphire gems, blue mantle and banner. BOTTOM: ruby gems, red mantle and banner.
+```
+
+### pyromancer.png
+
+```text
+Ember Witch. Small flame-haired sorceress, floppy dark pointed hat with black horns, gold hem, fire motif and red diamond on front of brim, orange curls, dark boots, robe with gold trim. A compact orange-yellow flame in the palm of her LEFT hand. Back shows orange curls under hat and a cloak in team colors. TOP: royal BLUE tunic and cape with gold flame, blue hat band. BOTTOM: red cloak, black and red tunic with gold flame, red hat band. No effects other than the small flame.
+```
+
+### frostweaver.png
+
+```text
+Frost Weaver. Petite ice mage, white bobbed hair with bangs, blue eyes, ice crystal tiara, rich fur-trimmed winter hood and short overcoat, white snowflake emblem. Her LEFT hand holds a short upright icy staff with a glowing six petal ice crystal snowflake at head height. Back shows hood with fur trim, a distinctive white snowflake on the back of the coat, the little hood and icy crown from behind. TOP: azure blue coat, hood and cape. BOTTOM: bright RED coat, hood and cape. Both crowns and staff tips icy blue.
+```
+
+### druid.png
+
+```text
+Briar Druid. Petite big-eyed forest elf, green hair with daisy hair clips and green eyes, pointed ears, two small branched deer antlers, layers of leaves on shoulders and cloak, gold leaf brooch. Short twisted brown wood staff holding a bright lime green diamond crystal in her LEFT hand. Back shows leafy cloak, green hair and antlers. TOP: fresh green cloak and green leaves on crown. BOTTOM: crimson mantle and RED cloak and red leaves, green hair. Keep the staff at head level. Visible gaps between each sprite.
+```
+
+### revenant.png
+
+```text
+Hollow Revenant. Tiny imposing spirit knight in heavy gunmetal plate with spiky pauldrons, curved horns and face hidden by angular metallic full helmet, glowing eye slits, skull belt buckle, torn short cape. Jagged spectral sword in their LEFT hand held vertically to one side. Back shows helmet without face holes or eyes, horns and tattered cape with skull motif. TOP: steel with purple cape, luminous aqua sword and glowing aqua eyes. BOTTOM: dark steel, scarlet cape with RED glowing eyes, red spectral sword. No smoke or stray glow outside silhouettes.
 ```
 
 </details>

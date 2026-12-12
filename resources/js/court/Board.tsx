@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { Catalog, Game, Unit } from "../types";
+import type { Catalog, Facing, Game, Unit } from "../types";
 import { badge, coordinate, forecast, isHere, onScreen, type Square, type Turn } from "./turn";
 import { art, Emblem } from "./Art";
 import Pieces from "./Pieces";
@@ -18,6 +18,7 @@ interface BoardProps {
     playback: Playback | null;
     finish: () => void;
     showFacing: boolean;
+    previewFacing?: Facing;
     coordinates: boolean;
     quiet?: boolean;
 }
@@ -34,6 +35,7 @@ export default function Board({
     playback,
     finish,
     showFacing,
+    previewFacing,
     coordinates,
     quiet,
 }: BoardProps) {
@@ -281,6 +283,7 @@ export default function Board({
                     active={state.active_unit_id}
                     selected={piece?.id}
                     facingOn={showFacing}
+                    previewFacing={previewFacing}
                     playback={playback}
                     finish={finish}
                 />

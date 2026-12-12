@@ -124,6 +124,12 @@ final class GameEngine
         $this->require($s['phase'] === 'battle', 'Battle has not begun.');
         $this->turn($s, $actorId);
         if ($type === 'end_turn') {
+            // Commit the guard and the handoff in the same version. A bad
+            // direction or a stale selection must leave the turn untouched.
+            if (array_key_exists('facing', $payload)) {
+                $this->require($s['active_unit_id'] !== null && ($payload['unit_id'] ?? null) === $s['active_unit_id'], 'Only the active champion can turn before handing over.');
+                $s = $this->apply($s, $actorId, 'face', $payload);
+            }
             $this->endTurn($s, $actorId);
 
             return $s;
@@ -147,7 +153,7 @@ final class GameEngine
             $s['active_unit_id'] = $origin['active'];
             $s['moved'] = false;
             unset($s['move_origin']);
-            $this->emit($s, 'move', ['unit_id' => $u['id'], 'owner_id' => $actorId, 'from' => [$u['x'], $u['y']], 'to' => $origin['path'][0], 'path' => array_reverse($origin['path'])]);
+            $this->emit($s, 'move', ['unit_id' => $u['id'], 'owner_id' => $actorId, 'from' => [$u['x'], $u['y']], 'to' => $origin['path'][0], 'path' => array_reverse($origin['path']), 'facing' => $origin['facing']]);
             $this->log($s, Chronicle::unitName($s, $u).' took back the move.');
 
             return $s;
@@ -172,7 +178,7 @@ final class GameEngine
             $s['units'][$i]['y'] = $y;
             $s['moved'] = true;
             $this->log($s, Chronicle::fill(Chronicle::MOVED, ['name' => Chronicle::unitName($s, $u)]));
-            $this->emit($s, 'move', ['unit_id' => $u['id'], 'owner_id' => $u['owner_id'], 'from' => $from, 'to' => [$x, $y], 'path' => $path]);
+            $this->emit($s, 'move', ['unit_id' => $u['id'], 'owner_id' => $u['owner_id'], 'from' => $from, 'to' => [$x, $y], 'path' => $path, 'facing' => $s['units'][$i]['facing']]);
         } else {
             $skill = $type === 'skill';
             $this->require(! $s['acted'] || ($skill && self::missed($s)), 'You already attacked or cast this turn.');

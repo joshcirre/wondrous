@@ -9,6 +9,8 @@ import {
     hint,
     onScreen,
     recap,
+    facing,
+    viewFacing,
 } from "../../resources/js/court/turn.ts";
 import type {
     Character,
@@ -170,6 +172,41 @@ function setup() {
 }
 
 describe("the turn guide", () => {
+    it("rotates the entire pose and the controls together for the second seat", () => {
+        assert.deepEqual(
+            facing.map((d) => viewFacing(d, false)),
+            facing,
+        );
+        assert.deepEqual(
+            facing.map((d) => viewFacing(d, true)),
+            ["south", "west", "north", "east"],
+        );
+        for (const direction of facing) {
+            assert.equal(viewFacing(viewFacing(direction, true), true), direction);
+        }
+    });
+    it("shows finishing poses only for an active piece with no remaining actions", () => {
+        const { state, game, entry, first, read } = setup();
+        entry.moves = [];
+        assert.equal(read().canFinishFacing, false);
+        state.active_unit_id = first.id;
+        state.moved = true;
+        assert.equal(read().canFinishFacing, true);
+        entry.attack = [attack];
+        assert.equal(read().canFinishFacing, false);
+        entry.attack = [];
+        game.options!.cues!.skill_strip = true;
+        entry.skill = { ...entry.skill, usable: true, targets: [spell] };
+        assert.equal(read().canFinishFacing, false);
+        entry.skill.usable = false;
+        assert.equal(read().canFinishFacing, true);
+        assert.equal(getTurn(game, catalog, 1, null, null, true).canFinishFacing, false);
+        entry.facing = [];
+        assert.equal(read().canFinishFacing, false);
+        entry.facing = [...facing];
+        game.version++;
+        assert.equal(read().canFinishFacing, false);
+    });
     it("opens on the Knight and suggests the shortest legal step into reach", () => {
         const { read, game, second } = setup();
         const turn = read();
@@ -219,6 +256,7 @@ describe("the turn guide", () => {
         entry.attack = [];
         assert.equal(read().step, "end");
         assert.equal(read().showSkill, true);
+        assert.equal(read().canFinishFacing, false);
         assert.equal(read(null, "move").step, "move");
         assert.equal(read(null, "move").threats.size, 0);
         assert.equal(read().canCast, false);
@@ -240,10 +278,14 @@ describe("the turn guide", () => {
         };
         entry.skill = { ...entry.skill, usable: true, targets: [spell] };
         game.options!.cues!.skill_strip = true;
+        entry.moves = [];
+        state.moved = true;
         assert.equal(read().step, "skill");
+        assert.equal(read().canFinishFacing, false);
         assert.equal(hint(game, read(), catalog, null)[0], "Miss! Try Shield Bash");
         state.last_action.outcome = "block";
         assert.equal(read().step, "end");
+        assert.equal(read().canFinishFacing, true);
         assert.equal(hint(game, read(), catalog, null)[0], "Blocked!");
         assert.equal(commandOptions(game, read())[1].result, "Blocked");
         assert.equal(commandOptions(game, read())[2].result, "Skipped");

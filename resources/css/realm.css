@@ -358,6 +358,8 @@
 }
 .inspect-header > img {
     width: 100%;
+    padding: 4px;
+    background: radial-gradient(#365979, #101b30);
     aspect-ratio: 1;
     object-fit: cover;
     border: 2px solid #ce9f66;
@@ -499,15 +501,15 @@
     text-transform: capitalize;
     flex-direction: column;
 }
-.face-controls button[aria-pressed="true"] {
+.face-controls button[aria-current="true"] {
     border-color: var(--brass);
     background: #286bb0;
     box-shadow: 0 0 0 1px #c28932;
 }
 .face-controls img {
     grid-area: 2/2;
-    object-fit: contain;
-    max-height: 88px;
+    width: min(100%, 88px);
+    align-self: center;
     justify-self: center;
 }
 .face-0 {

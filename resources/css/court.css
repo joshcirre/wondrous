@@ -423,14 +423,17 @@
         0 0.37cqw 0.3cqw 0.16cqw #2d160aa1,
         inset 0 0 0 0.13cqw #1a1a3e;
 }
+.champion-pose {
+    display: block;
+    aspect-ratio: 1;
+    object-fit: cover;
+    height: auto;
+}
 .figurine {
     position: absolute;
     left: 1%;
     width: 98%;
-    height: 107%;
     bottom: calc(13% - var(--lift));
-    object-fit: contain;
-    object-position: center bottom;
     filter: brightness(var(--flash)) drop-shadow(0 0 0.11cqw var(--team))
         drop-shadow(0 0.22cqw 0.09cqw #160e1baa);
     transition: scale 0.15s ease-out;
@@ -813,6 +816,63 @@
 .order:disabled:not([aria-pressed="true"]) small {
     color: #99adbf;
 }
+.guard-choices {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: 1.8cqw;
+    padding-top: 3cqw;
+    text-align: center;
+}
+.guard-choices strong {
+    grid-column: 1 / -1;
+    color: #ffe8ae;
+    font: 800 5.85cqw/1 var(--story);
+    text-shadow: 0 2px 2px #081120;
+}
+.guard-choice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    min-height: max(44px, 23cqw);
+    border-radius: 10px;
+    background: linear-gradient(#36577b, #1b3049);
+    border: 1px solid #829db5;
+    color: #cce9ff;
+    box-shadow:
+        inset 0 0 0 1px #101e31,
+        0 3px #071226;
+}
+.guard-choice .champion-pose {
+    width: 15cqw;
+    filter: drop-shadow(0 2px 1px #03102a99);
+}
+.guard-choice svg {
+    width: 6cqw;
+    height: 6cqw;
+    flex: none;
+    stroke: currentColor;
+    stroke-width: 0.8px;
+}
+.guard-choice[aria-current="true"] {
+    color: #ffe18c;
+    border-color: #ffe18c;
+    box-shadow:
+        inset 0 0 9px #ffd06d66,
+        0 0 0 1px #b98028,
+        0 3px #071226;
+}
+.guard-choice:focus-visible,
+.guard-choice:active {
+    background: linear-gradient(#2574a7, #154579);
+}
+@media (hover: hover) {
+    .guard-choice:hover:not(:disabled) {
+        border-color: #fff2c9;
+        background: linear-gradient(#2574a7, #154579);
+        color: white;
+    }
+}
 .instruction {
     position: relative;
     display: flex;
@@ -1074,6 +1134,26 @@
         gap: 8px;
         border: 0;
         box-shadow: none;
+    }
+    .guard-choices {
+        grid-template-columns: minmax(49px, 1.2fr) repeat(4, minmax(44px, 1fr));
+        align-items: center;
+    }
+    .guard-choices strong {
+        grid-column: auto;
+        font-size: clamp(15px, 4.6cqw, 19px);
+        text-wrap: balance;
+    }
+    .guard-choice {
+        flex-direction: row;
+        min-height: 44px;
+    }
+    .guard-choice .champion-pose {
+        width: min(67%, 38px);
+    }
+    .guard-choice svg {
+        width: min(31%, 19px);
+        height: 20px;
     }
     .order {
         flex-direction: row;
@@ -1662,6 +1742,36 @@
     .orders .instruction {
         min-height: 52px;
         padding-block: 4px;
+    }
+}
+@media (orientation: portrait), (max-width: 760px), (max-height: 600px) {
+    @container (max-width: 275px) {
+        .hero-sheet .guard-choices {
+            grid-template-columns: minmax(44px, 1.2fr) repeat(4, minmax(44px, 1fr));
+            column-gap: 3px;
+        }
+        .guard-choices strong {
+            font-size: 14px;
+        }
+    }
+}
+@media (max-height: 335px) and (orientation: landscape) {
+    .court:not(.preparation) {
+        --head: 54px;
+    }
+    .match-ribbon-group .ribbon {
+        height: 54px;
+    }
+    .hero-sheet {
+        padding-block: 4px 7px;
+    }
+    .orders .instruction {
+        min-height: 50px;
+        padding-block: 3px;
+    }
+    .orders .instruction .emblem {
+        width: 31px;
+        height: 31px;
     }
 }
 @media (max-height: 360px) and (orientation: landscape) {

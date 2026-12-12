@@ -20,7 +20,7 @@ The development process runs Laravel on port 8005, Vite, a queue worker, Reverb 
 1. The Dawn Knight is selected. Choose the boot on the gold square directly ahead.
 2. Choose the marked Iron Warden. The percentage includes the chance of a block.
 3. If the attack misses, a violet target offers Shield Bash. It costs 20 mana and always lands. A hit or a block spends the attack.
-4. Choose **End turn**. Watch the computer respond. Your Knight will rest while another champion acts.
+4. Under **Face & finish**, choose the pose that faces the next threat. That hands over play immediately. **End turn** keeps your current direction. Watch the computer respond while the Knight rests.
 
 You can change pieces until you commit a move, change facing, attack or cast. You can also attack first. In practice, the undo arrow reverses a move made before combat. Open a portrait to inspect a champion. The question mark brings up the short rules and keyboard controls. Sound, coordinates and facing arrows are in the game menu.
 

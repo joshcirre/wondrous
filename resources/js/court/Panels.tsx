@@ -1,7 +1,6 @@
 import { Link } from "@inertiajs/react";
 import { useState, type ReactNode } from "react";
 import {
-    ArrowUpIcon,
     XMarkIcon,
     ArrowsPointingOutIcon,
     ArrowPathIcon,
@@ -13,8 +12,9 @@ import {
 import Dialog from "../components/Dialog";
 import { statusBadgeRow } from "../lib/statusCues";
 import type { Catalog, Game, StatusCatalog, Unit } from "../types";
-import { coordinate, facing } from "./turn";
-import { Emblem, art, portrait } from "./Art";
+import { coordinate, viewFacing } from "./turn";
+import FacingChoices from "./FacingChoices";
+import { Emblem, Figurine } from "./Art";
 import { Resources, roles } from "./Orders";
 import type { Command } from "./useMatch";
 
@@ -73,8 +73,8 @@ export function Help() {
                 <li>
                     <Emblem name="end" />
                     <span>
-                        <strong>End turn</strong> Hand over play. Anyone who attacked or used a special
-                        rests next turn.
+                        <strong>Face &amp; finish</strong> Pick a pose to guard that side and end your
+                        turn. End turn keeps your current direction.
                     </span>
                 </li>
             </ol>
@@ -82,8 +82,8 @@ export function Help() {
                 <summary>More tactics and controls</summary>
                 <p>
                     Violet gems show moves that bring a special into range. You can attack before
-                    moving. Use the compass to face incoming attacks. Each turn restores 5 mana. Select
-                    a portrait for details.
+                    moving. The compass turns your champion mid-turn. Attacking or using a special costs
+                    a turn of rest. Each turn restores 5 mana. Select a portrait for details.
                 </p>
                 <p>
                     Arrow keys explore the board. Enter selects. M moves, A attacks and S readies a
@@ -100,12 +100,14 @@ export function Inspect({
     facts,
     mine,
     active,
+    flipped,
 }: {
     unit: Unit;
     catalog: Catalog;
     facts?: StatusCatalog;
     mine: boolean;
     active: boolean;
+    flipped: boolean;
 }) {
     const c = catalog[unit.character_id];
     const cooldown = Math.max(0, unit.cooldown - Number(active));
@@ -120,7 +122,11 @@ export function Inspect({
                 {mine ? "Your team" : "Enemy"} · {coordinate(unit)} · Facing {unit.facing}
             </p>
             <div className="inspect-header">
-                <img src={portrait(c.id, !mine)} alt="" />
+                <Figurine
+                    characterId={c.id}
+                    rival={!mine}
+                    direction={viewFacing(unit.facing, flipped)}
+                />
                 <div>
                     <strong>{roles[c.id]}</strong>
                     <Resources unit={unit} />
@@ -216,6 +222,7 @@ export default function Panels({
                     catalog={catalog}
                     facts={facts}
                     mine={viewer === u.owner_id}
+                    flipped={viewer !== state.host_id}
                     active={u.id === state.active_unit_id}
                 />
             </Overlay>
@@ -242,25 +249,12 @@ export default function Panels({
                     {catalog[u.character_id].block}% from the front,{" "}
                     {Math.floor(catalog[u.character_id].block / 2)}% from the side and none from behind.
                 </p>
-                <div className="face-controls">
-                    {facing.map((name, i) => {
-                        const angle = (i + (state.host_id === viewer ? 0 : 2)) % 4;
-                        return (
-                            <button
-                                type="button"
-                                key={name}
-                                className={"face-" + angle}
-                                disabled={locked}
-                                onClick={() => confirm("face", { unit_id: u.id, facing: name })}
-                                aria-pressed={u.facing === name}
-                            >
-                                <ArrowUpIcon style={{ transform: "rotate(" + angle * 90 + "deg)" }} />
-                                {name}
-                            </button>
-                        );
-                    })}
-                    <img src={art + "pieces/" + u.character_id + ".webp"} alt="" />
-                </div>
+                <FacingChoices
+                    piece={u}
+                    flipped={viewer !== state.host_id}
+                    disabled={locked}
+                    onChoose={(facing) => confirm("face", { unit_id: u.id, facing })}
+                />
             </Overlay>
         ) : null;
     }
