@@ -85,8 +85,8 @@ class FirstMatchTest extends TestCase
         $aimed = $this->actingAs($user)->getJson('/games/'.$game->code.'/state')->assertOk()->json('game');
         $attack = collect($aimed['options']['units'][$knight['id']]['attack'])->firstWhere('target_id', $warden['id']);
         self::assertNotNull($attack);
-        self::assertSame(95, $attack['hit_chance']);
-        self::assertContains($attack['block_side'], ['rear', 'side']);
+        self::assertSame(100, $attack['hit_chance']);
+        self::assertSame('rear', $attack['block_side']);
 
         $events = $this->actingAs($user)->getJson('/games/'.$game->code.'/events?since=0')->assertOk()->json('events');
         self::assertTrue(collect($events)->contains(fn ($event) => ($event['type'] ?? '') === 'turn_start'));
@@ -165,7 +165,7 @@ class FirstMatchTest extends TestCase
 
         $knight = $this->unit($game, $user->id, 'knight');
         $warden = $this->unit($game, ComputerOpponent::ID, 'warden');
-        $this->act($game, $user, 'move', ['unit_id' => $knight['id'], 'x' => 3, 'y' => 4]);
+        $this->act($game, $user, 'move', ['unit_id' => $knight['id'], 'x' => 4, 'y' => 3]);
         $this->act($game, $user, 'attack', ['unit_id' => $knight['id'], 'target_id' => $warden['id']]);
 
         $attacked = $game->state;

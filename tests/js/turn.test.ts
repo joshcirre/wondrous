@@ -260,9 +260,10 @@ describe("the turn guide", () => {
             roll: { accuracy: 95, hit_roll: 30, block_chance: 0, block_roll: 95 },
         };
         entry.attack = [];
-        assert.equal(read().step, "end");
+        assert.equal(read().step, "move");
         assert.equal(read().showSkill, true);
-        assert.equal(read().canFinishFacing, false);
+        assert.equal(read().canFinishFacing, true);
+        assert.equal(hint(game, read(), catalog, null)[1], "Move to a blue tile or face & finish.");
         assert.equal(read(null, "move").step, "move");
         assert.equal(read(null, "move").threats.size, 0);
         assert.equal(read().canCast, false);

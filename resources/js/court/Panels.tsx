@@ -42,7 +42,7 @@ export function Overlay({
     );
 }
 
-export function Help({ guard }: { guard?: State["guard"] }) {
+export function Help({ guard, rules }: Pick<State, "guard" | "rules">) {
     return (
         <>
             <p className="goal">
@@ -53,14 +53,14 @@ export function Help({ guard }: { guard?: State["guard"] }) {
                     <Emblem name="move" />
                     <span>
                         <strong>Move</strong> Pick a blue piece, then a marked square. Swords mark moves
-                        that put you in range.
+                        that put you in range.{rules?.ally_pass && " Allies step aside as you pass."}
                     </span>
                 </li>
                 <li>
                     <Emblem name="attack" />
                     <span>
                         <strong>Attack</strong> Pick a red target. Its percentage shows your chance to
-                        land the hit. Attacks from behind bypass blocks.
+                        land the hit. {rules?.rear_hits ? "Attacks from behind always hit." : "Attacks from behind bypass blocks."}
                     </span>
                 </li>
                 <li>
@@ -81,8 +81,8 @@ export function Help({ guard }: { guard?: State["guard"] }) {
             <details>
                 <summary>More tactics and controls</summary>
                 <p>
-                    Violet gems show moves that bring a special into range. You can attack before
-                    moving. Attacking or casting costs one turn of rest, or two for Arcane Lance.
+                    Violet gems show moves that bring a special into range. After attacking in place,
+                    move to a blue square or choose a pose to finish. Attacking or casting costs one turn of rest, or two for Arcane Lance.
                     Your team regains 5 mana each turn.
                 </p>
                 {guard && (
@@ -242,7 +242,7 @@ export default function Panels({
     if (modal === "help")
         return (
             <Overlay label="How to play" close={close}>
-                <Help guard={state.guard} />
+                <Help guard={state.guard} rules={state.rules} />
                 {game.reduced_board && (
                     <p>In guided play, specials appear on your fourth turn or after a miss.</p>
                 )}

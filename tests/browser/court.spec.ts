@@ -167,6 +167,20 @@ test("a hit builds guard and inspection shows current front and side odds", asyn
     await expect(inspection).toContainText("45% front block · 22% side");
     await expect(inspection).toContainText("+5 front until next block");
 });
+test("an ally steps aside for movement and remains in place after undo", async ({ page }) => {
+    await page.goto("/");
+    await ready(page, "move");
+    await tile(page, "B1").click();
+    await expect(tile(page, "C1")).not.toHaveClass(/walk/);
+    await expect(tile(page, "D1")).toHaveClass(/walk/);
+    await tile(page, "D1").click();
+    await expect(tile(page, "D1")).toHaveAccessibleName(/Arcanist/);
+    await expect(tile(page, "C1")).toHaveAccessibleName(/Warden/);
+    await page.getByRole("button", { name: "Undo move" }).click();
+    await ready(page, "move");
+    await expect(tile(page, "B1")).toHaveAccessibleName(/Arcanist/);
+    await expect(tile(page, "C1")).toHaveAccessibleName(/Warden/);
+});
 test("play directly from the glade through all four guided turns", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -183,6 +197,7 @@ test("play directly from the glade through all four guided turns", async ({ page
     await ready(page, "move");
     await tile(page, "D4").click();
     await ready(page, "attack");
+    await expect(tile(page, "D5")).toContainText("100%");
     await tile(page, "D5").locator(".strike-mark").click();
     await ready(page, "end");
     await expect(page.locator(".instruction")).toContainText("20 damage");
@@ -196,11 +211,12 @@ test("play directly from the glade through all four guided turns", async ({ page
     await expect(page.locator(".hero-cover")).toContainText("Ashen Ranger");
     await expect(page.locator('[data-unit="1-knight"]')).toHaveClass(/resting/);
     await tile(page, "E5").click();
-    await ready(page, "end");
-    await expect(page.locator(".order.move")).toBeEnabled();
-    await expect(guards(page)).toHaveCount(0);
-    await page.getByTestId("end-turn").click();
     await ready(page, "move");
+    await expect(page.locator(".square.walk").first()).toBeVisible();
+    await expect(guards(page).getByRole("button")).toHaveCount(4);
+    await guards(page).getByRole("button", { name: /Face right/ }).click();
+    await ready(page, "move");
+    await expect(page.locator('[data-unit="1-ranger"] .figurine')).toHaveAttribute("data-facing", "east");
     await expect(page.locator(".instruction")).toContainText("Sneak behind");
     await tile(page, "G4").click();
     await ready(page, "attack");
@@ -237,7 +253,7 @@ test("a genuine miss offers a paid special on the same piece, including on touch
     const play = async (coord: string) =>
         isMobile ? tile(page, coord).tap() : tile(page, coord).click();
     await ready(page, "move");
-    await play("D4");
+    await play("C5");
     await ready(page, "attack");
     await play("D5");
     await ready(page, "skill");
@@ -302,11 +318,11 @@ test("a genuine miss offers a paid special on the same piece, including on touch
     await expect(tile(page, "B6")).toHaveClass(/occupied/);
     // Stun changes the computer's answer. All later lessons must still be playable.
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.locator(".recommended").click();
+    await play("E4");
     await ready(page, "attack");
-    await play("D5");
+    await play("G5");
     await ready(page, "skill");
-    await play("D5");
+    await play("G5");
     await ready(page, "end");
     await page.getByTestId("end-turn").click();
     await ready(page, "move");
@@ -314,9 +330,7 @@ test("a genuine miss offers a paid special on the same piece, including on touch
     await expect(page.locator(".instruction")).toContainText("Sneak behind");
     await play("G4");
     await ready(page, "attack");
-    await play("G5");
-    await ready(page, "skill");
-    await expect(page.locator(".instruction")).toContainText("Backstab");
+    await expect(tile(page, "G5")).toContainText("100%");
     await play("G5");
     await ready(page, "end");
     await page.getByTestId("end-turn").click();

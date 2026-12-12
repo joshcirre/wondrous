@@ -17,16 +17,16 @@ export default function Guide() {
             <div className="field-guide">
                 <section>
                     <h1>How to play</h1>
-                    <Help />
+                    <Help rules={{ rear_hits: true, ally_pass: true }} />
                     <details>
                         <summary>Moving and blocking</summary>
                         <p>
-                            Count squares horizontally and vertically. You can’t walk through a piece.
-                            Ranged attacks can cross occupied tiles.
+                            Move horizontally or vertically through allies to an empty square.
+                            Enemies block your path. Ranged attacks can cross occupied tiles.
                         </p>
                         <p>
                             Your shield blocks best from the front, half as often from the sides and
-                            never from behind. The target percentage accounts for both accuracy and
+                            never from behind. Rear attacks always hit. The target percentage includes accuracy and
                             blocking. Armor reduces damage to a minimum of 1.
                         </p>
                         <p>

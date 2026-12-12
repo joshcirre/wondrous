@@ -98,7 +98,7 @@ export default function Orders({
     const waiting = watching || step === "wait";
     const placement = state.phase === "deployment";
     const finished = step === "finished";
-    const ready = step === "end";
+    const ready = step === "end" || turn.canFinishFacing;
     const [title, detail] = hint(game, turn, catalog, aim);
     const undoable = !!state.move_origin && !state.acted;
     const faceable = !turn.canFinishFacing && (!!turn.active || ready) && !!turn.legal?.facing.length;

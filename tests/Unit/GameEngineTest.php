@@ -95,6 +95,58 @@ class GameEngineTest extends TestCase
         $this->engine()->apply($s, 1, 'move', ['unit_id' => '1-warden', 'x' => 3, 'y' => 2]);
     }
 
+    public function test_allies_allow_transit_and_an_undo_without_changing_their_own_state(): void
+    {
+        $engine = $this->engine();
+        $s = $this->duel('rogue', 'warden');
+        $s['mode'] = 'practice';
+        $s['units'][1]['x'] = 7;
+        $s['units'][] = ['id' => '1-warden', 'owner_id' => 1, 'x' => 3, 'recovery' => 1] + $s['units'][1];
+        $s['units'][] = ['id' => '1-knight', 'character_id' => 'knight', 'y' => 2, 'statuses' => ['root' => 1]] + $s['units'][2];
+        $actor = ['unit_id' => '1-rogue'];
+        $moves = $engine->options($s, 1)['units']['1-rogue']['moves'];
+        $dest = ['x' => 3, 'y' => 1];
+        $path = [[3, 4], [3, 3], [3, 2], [3, 1]];
+        self::assertSame($path, array_find($moves, fn ($m) => $m['x'] === 3 && $m['y'] === 1)['path']);
+        $moved = $engine->apply($s, 1, 'move', $actor + $dest);
+        self::assertSame($path, $moved['events'][0]['path']);
+        self::assertSame(array_slice($s['units'], 1), array_slice($moved['units'], 1));
+        $undo = $engine->apply($moved, 1, 'undo_move', $actor);
+        self::assertSame($s['units'], $undo['units']);
+        self::assertSame(array_reverse($path), $undo['events'][0]['path']);
+        self::assertFalse(array_any($moves, fn ($m) => $m['x'] === 3 && in_array($m['y'], [2, 3])));
+        foreach ([2, 3] as $y) {
+            try {
+                $engine->apply($s, 1, 'move', $actor + ['x' => 3, 'y' => $y]);
+                self::fail('Two champions cannot share a destination.');
+            } catch (GameRuleException $e) {
+                self::assertStringContainsString('blocked', $e->getMessage());
+            }
+        }
+        unset($s['rules']);
+        $this->expectException(GameRuleException::class);
+        $engine->apply($s, 1, 'move', $actor + $dest);
+    }
+
+    public function test_rear_attacks_skip_both_rolls_and_old_games_can_still_miss(): void
+    {
+        $s = $this->duel('ranger');
+        $s['units'][1]['facing'] = 'north';
+        $shot = ['unit_id' => '1-ranger', 'target_id' => '2-warden'];
+        $engine = new GameEngine(fn () => throw new \LogicException('A guaranteed hit must not roll.'));
+        $attack = $engine->options($s, 1)['units']['1-ranger']['attack'][0];
+        self::assertSame(100, $attack['land_chance']);
+        self::assertSame(100, $attack['hit_chance']);
+        $result = $engine->apply($s, 1, 'attack', $shot);
+        self::assertSame('hit', $result['last_action']['outcome']);
+        self::assertSame(['accuracy' => 100, 'hit_roll' => null, 'block_chance' => 0, 'block_roll' => null], $result['last_action']['roll']);
+        self::assertFalse($engine->options($result, 1)['units']['1-ranger']['skill']['usable']);
+        unset($s['rules']);
+        $old = new GameEngine(fn () => 100);
+        self::assertSame(90, $old->options($s, 1)['units']['1-ranger']['attack'][0]['land_chance']);
+        self::assertSame('miss', $old->apply($s, 1, 'attack', $shot)['last_action']['outcome']);
+    }
+
     public function test_malformed_coordinates_are_rejected(): void
     {
         $this->expectException(GameRuleException::class);
@@ -119,7 +171,7 @@ class GameEngineTest extends TestCase
         $s['units'][1]['facing'] = 'north';
         $rear = $e->apply($s, 1, 'attack', ['unit_id' => '1-warden', 'target_id' => '2-warden']);
         self::assertSame(116, $rear['units'][1]['hp']);
-        self::assertStringContainsString('Hit, 95% chance', implode(' ', array_column($rear['log'], 'text')));
+        self::assertStringContainsString('Hit, 100% chance', implode(' ', array_column($rear['log'], 'text')));
         self::assertStringContainsString("Alice's Iron Warden", implode(' ', array_column($rear['log'], 'text')));
     }
 
@@ -265,7 +317,7 @@ class GameEngineTest extends TestCase
         self::assertSame('finished', $s['phase']);
         self::assertSame('decisive_defeat', $s['deciding']['rule']);
         self::assertSame("Turn 1: Alice's Iron Warden defeated Bob's Iron Warden.", $s['deciding']['text']);
-        self::assertStringContainsString("Alice's Iron Warden: Hit, 95% chance.", implode("\n", array_column($s['log'], 'text')));
+        self::assertStringContainsString("Alice's Iron Warden: Hit, 100% chance.", implode("\n", array_column($s['log'], 'text')));
         self::assertStringContainsString("Bob's Iron Warden was defeated.", implode("\n", array_column($s['log'], 'text')));
     }
 

@@ -83,8 +83,8 @@ export function getTurn(
     const piece = myTurn && !watching && !finished ? picked || openingPiece(game, viewer) : undefined;
     const champion = piece && catalog[piece.character_id];
     const legal = piece && options?.units[piece.id];
-    const moves = legal?.moves ?? [];
-    const attacks = legal?.attack ?? [];
+    const moves = state.moved ? [] : legal?.moves ?? [];
+    const attacks = state.acted ? [] : legal?.attack ?? [];
     const missed = state.last_action?.type === "attack" && state.last_action.outcome === "miss";
     const showSkill = !!legal && !!(options?.cues?.skill_strip ?? true);
     const skills =
@@ -132,7 +132,7 @@ export function getTurn(
     else if (intent === "attack" && canAttack) step = "attack";
     else if (intent === "move" && canMove) step = "move";
     else if (missed && canCast) step = "skill";
-    else if (state.acted) step = "end";
+    else if (state.acted) step = canMove ? "move" : "end";
     else if (wantsSpecial && canCast) step = "skill";
     else if (canAttack) step = "attack";
     else if (healer && canCast) step = "skill";
@@ -141,10 +141,9 @@ export function getTurn(
     else step = "end";
 
     const canFinishFacing =
-        step === "end" &&
+        (step === "end" || (step === "move" && state.acted)) &&
         !!active &&
         (state.acted || state.moved) &&
-        !canMove &&
         !canAttack &&
         !canCast &&
         options?.version === game.version &&
@@ -286,6 +285,7 @@ export function forecast(target: Target, unit: Unit, champion: Character) {
         );
     }
     return (
+        (target.block_side === "rear" && target.land_chance === 100 ? "Rear · " : "") +
         target.damage_on_hit +
         (target.lethal ? " to defeat" : " damage") +
         " · " +
@@ -410,7 +410,7 @@ export function hint(game: Game, turn: Turn, catalog: Catalog, aim: Square | nul
             return [
                 action.damage + " damage!",
                 action.side === "rear"
-                    ? "A rear attack can’t be blocked."
+                    ? state.rules?.rear_hits ? "Rear attacks always hit." : "A rear attack can’t be blocked."
                     : "Your champion rests next turn.",
             ];
         if (action?.type === "skill" && piece) return [action.skill + "!", castResult(action, piece)];
@@ -443,7 +443,13 @@ export function hint(game: Game, turn: Turn, catalog: Catalog, aim: Square | nul
                       : "No basic attack from here.",
             ];
         }
-        if (state.acted) return ["Reposition", "Pick a tile or end your turn."];
+        if (state.acted) {
+            const action = state.last_action;
+            const result = action?.type === "skill" ? action.skill
+                : action?.outcome === "hit" ? action.damage + " damage!"
+                  : action?.outcome === "block" ? "Blocked!" : "Missed";
+            return [result, "Move to a blue tile or face & finish."];
+        }
         if (game.lesson?.step === 3 && piece.character_id === "rogue" && suggested) {
             const rear = threats.get(coordinate(suggested))?.some((u) => isBehind(suggested!, u));
             if (rear) return ["Sneak behind them", "Pick the boot for a rear strike."];

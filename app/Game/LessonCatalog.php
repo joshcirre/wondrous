@@ -43,7 +43,7 @@ final class LessonCatalog
     ];
 
     public const END_LESSON = [
-        'rear_hits' => 'They reached your rear twice. Face the threat before you strike.',
+        'rear_hits' => 'They reached your rear twice. Face the threat before you end your turn.',
         'blocked' => 'Your attacks were blocked twice. Find the rear, or a skill that always hits.',
         'resting_defeat' => 'A champion fell while resting. Do not leave them spent in range.',
         'fallback' => 'Keep your champions close enough to cover each other.',

@@ -174,6 +174,25 @@ describe("createAnimationQueue", () => {
         assert.equal(q.view().currentType, "attack");
     });
 
+    it("lets allies step aside without moving them or changing their guard", () => {
+        const crossing = units.map((u) =>
+            u.id === "1-knight" ? { ...u, x: 3, y: 6, facing: "west" as const } : u,
+        );
+        const { q, time } = queue();
+        const ally = () => q.view().poses["1-knight"];
+        q.pushEvents([moveEvent()], { units: crossing });
+        q.advance(time.add(TIMING.hopMs));
+        assert.equal(q.view().poses["1-ranger"].y, 6);
+        assert.ok(Math.abs(ally().lungeX) > 0.5);
+        assert.equal(ally().lungeZ, 0);
+        q.advance(time.add(TIMING.hopMs));
+        assert.deepEqual([ally().x, ally().y, ally().facing, ally().hp], [3, 6, "west", 110]);
+        assert.equal(Math.abs(ally().lungeX), 0);
+        const instant = queue({ reducedMotion: true }).q;
+        instant.pushEvents([moveEvent()], { units: crossing });
+        assert.equal(instant.view().poses["1-knight"].lungeX, 0);
+    });
+
     it("turns around each corner, then settles on the server's guard", () => {
         const { q, time } = queue();
         q.pushEvents([moveEvent({

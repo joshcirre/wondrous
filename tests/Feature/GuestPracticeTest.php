@@ -122,7 +122,7 @@ class GuestPracticeTest extends TestCase
         $this->app->instance(GameEngine::class, new GameEngine(fn ($min, $max) => $max));
         $game = $this->getJson('/practice/state')->json('game');
         $knight = ['unit_id' => '1-knight', 'target_id' => '-1-warden'];
-        $game = $this->play($game, 'move', $knight + ['x' => 3, 'y' => 4])->assertOk()->json('game');
+        $game = $this->play($game, 'move', $knight + ['x' => 4, 'y' => 3])->assertOk()->json('game');
         $miss = $this->play($game, 'attack', $knight)->assertOk()->json('game');
         self::assertSame('miss', $miss['state']['last_action']['outcome']);
         self::assertTrue($miss['options']['cues']['skill_strip']);

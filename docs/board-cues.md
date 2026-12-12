@@ -10,7 +10,7 @@ The board and command panel describe one decision at a time. A square stays in t
 | Gold tile with a boot | A suggested opening move. You can still choose another legal tile. |
 | Crossed swords on a blue tile | Moving here puts a basic attack in range. |
 | Violet gem on a blue tile | Moving here puts a special in range. The fourth lesson highlights spell range. |
-| Red target with a percentage | Choose the enemy to roll a basic attack. The chance includes blocking. |
+| Red target with a percentage | Choose the enemy to roll a basic attack. The chance includes blocking. Rear attacks always hit in new matches. |
 | Violet target | Spend mana on a special. The badge previews damage. The prompt shows how many of your turns the caster will rest. |
 | Green target | Aid an ally. Healing previews stop at maximum health. |
 | Check on a command | That action was spent. An amber cross shows a miss. A shield shows a block. |
@@ -40,7 +40,7 @@ After the opening you normally choose a champion yourself. If exactly one champi
 
 A Warden starts with 40% block in front, 20% from the side and none from behind. Front and side hits that get through raise front block by 5 points each, up to 10 extra points. Blocking turns a champion toward the attacker and clears the bonus. That can leave a different side exposed. Automatically passing after an attack took away that decision. A separate compass dialog followed by End turn took three clicks. The four finishing poses take one click and leave every board square visible, even in a corner or when an enemy stands next to the champion.
 
-The poses replace spent commands only when the selected champion is committed and has no useful actions left. An unused move, a special after a miss and practice undo stay available whenever legal. During practice, Undo replaces Move until you commit to combat. If the four finishing poses have already replaced the commands, Undo sits beside End turn.
+After an attack or cast, pick a finishing pose to stay in place, or tap a blue square to move first. You can move through allies, including resting allies. You must finish on an empty square. If you miss with a special available, the special gets priority. During practice, Undo replaces Move until you commit to combat. If the four finishing poses have already replaced the commands, Undo sits beside End turn.
 
 On a phone, the recap occupies one line when possible. The prompt and End turn share a row. Health and mana sit side by side above your commands. On shorter screens the menu holds the sound switch.
 

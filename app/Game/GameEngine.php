@@ -20,6 +20,7 @@ final class GameEngine
         return [
             // Freeze the rule at creation so a release never changes an unfinished duel.
             'guard' => ['step' => 5, 'cap' => 10],
+            'rules' => ['rear_hits' => true, 'ally_pass' => true],
             'phase' => 'lobby', 'players' => [['id' => $hostId, 'name' => $hostName]], 'host_id' => $hostId,
             'turn_player_id' => null, 'turn_number' => 0, 'draft_picks' => [$hostId => []], 'offers' => [$hostId => []],
             'pool' => [$hostId => $this->pool($loadout)], 'loadouts' => [$hostId => $loadout], 'units' => [], 'ready' => [],
@@ -174,9 +175,9 @@ final class GameEngine
             $this->require(! $s['moved'], 'You already moved this turn.');
             $this->require(($u['statuses']['root'] ?? 0) === 0, 'This character is rooted.');
             [$x,$y] = $this->tile($payload);
-            $this->require($this->reachable($s, $u, $x, $y, $c['move']), 'Destination is blocked or beyond movement range.');
+            $path = $this->path($s, $u, $x, $y, $c['move']);
+            $this->require($path !== null, 'Destination is blocked or beyond movement range.');
             $from = [$u['x'], $u['y']];
-            $path = $this->path($s, $u, $x, $y, $c['move']) ?? [$from, [$x, $y]];
             if (($s['mode'] ?? null) === 'practice' && ! $s['acted'] && $actorId === $s['host_id']) {
                 $s['move_origin'] = ['path' => $path, 'facing' => $u['facing'], 'active' => $s['active_unit_id']];
             }
@@ -333,26 +334,28 @@ final class GameEngine
     {
         $u = $s['units'][$i];
         $t = $s['units'][$j];
-        $c = CharacterCatalog::get($u['character_id']);
         $side = $this->attackSide($u, $t);
         if ($roll) {
             $chance = $this->blockChances($t)[$side];
-            $hit = ($this->random)(1, 100);
-            if ($hit > $c['accuracy']) {
+            $accuracy = $this->accuracy($s, $u, $side);
+            // A guaranteed rear strike neither consumes dice nor invents a roll for the replay.
+            $certain = $accuracy === 100 && $chance === 0;
+            $hit = $certain ? null : ($this->random)(1, 100);
+            if ($hit !== null && $hit > $accuracy) {
                 $this->log($s, Chronicle::fill(Chronicle::MISS, [
                     'name' => Chronicle::unitName($s, $u),
-                    'chance' => 100 - $c['accuracy'],
+                    'chance' => 100 - $accuracy,
                 ]));
                 $this->emit($s, 'attack', [
                     'unit_id' => $u['id'], 'owner_id' => $u['owner_id'], 'target_id' => $t['id'], 'target_owner_id' => $t['owner_id'],
-                    'side' => $side, 'roll' => ['accuracy' => $c['accuracy'], 'hit_roll' => $hit, 'block_chance' => $chance, 'block_roll' => null],
+                    'side' => $side, 'roll' => ['accuracy' => $accuracy, 'hit_roll' => $hit, 'block_chance' => $chance, 'block_roll' => null],
                     'outcome' => 'miss', 'damage' => 0,
                 ]);
 
                 return 0;
             }
-            $block = ($this->random)(1, 100);
-            if ($block <= $chance) {
+            $block = $certain ? null : ($this->random)(1, 100);
+            if ($block !== null && $block <= $chance) {
                 if (isset($s['guard'])) {
                     $s['units'][$j]['facing'] = $this->attackFrom($u, $t);
                     unset($s['units'][$j]['block_bonus']);
@@ -364,7 +367,7 @@ final class GameEngine
                 DecidingMoment::noteBlock($s, $u, $t);
                 $this->emit($s, 'attack', [
                     'unit_id' => $u['id'], 'owner_id' => $u['owner_id'], 'target_id' => $t['id'], 'target_owner_id' => $t['owner_id'],
-                    'side' => $side, 'roll' => ['accuracy' => $c['accuracy'], 'hit_roll' => $hit, 'block_chance' => $chance, 'block_roll' => $block],
+                    'side' => $side, 'roll' => ['accuracy' => $accuracy, 'hit_roll' => $hit, 'block_chance' => $chance, 'block_roll' => $block],
                     'outcome' => 'block', 'damage' => 0,
                     ...(isset($s['guard']) ? ['target_facing' => $s['units'][$j]['facing']] : []),
                 ]);
@@ -373,7 +376,7 @@ final class GameEngine
             }
             $this->log($s, Chronicle::fill(Chronicle::HIT, [
                 'name' => Chronicle::unitName($s, $u),
-                'chance' => $this->landChance($c['accuracy'], $chance),
+                'chance' => $this->landChance($accuracy, $chance),
             ]));
         }
         $damage = $this->resolveDamage($s, $i, $j, $amount, $pierce);
@@ -391,7 +394,7 @@ final class GameEngine
         if ($roll) {
             $this->emit($s, 'attack', [
                 'unit_id' => $u['id'], 'owner_id' => $u['owner_id'], 'target_id' => $t['id'], 'target_owner_id' => $t['owner_id'],
-                'side' => $side, 'roll' => ['accuracy' => $c['accuracy'], 'hit_roll' => $hit, 'block_chance' => $chance, 'block_roll' => $block],
+                'side' => $side, 'roll' => ['accuracy' => $accuracy, 'hit_roll' => $hit, 'block_chance' => $chance, 'block_roll' => $block],
                 'outcome' => 'hit', 'damage' => $damage,
             ]);
         }
@@ -579,11 +582,6 @@ final class GameEngine
         return $from === $opposite[$facing] ? 'rear' : 'side';
     }
 
-    private function reachable(array $s, array $u, int $x, int $y, int $range): bool
-    {
-        return $this->path($s, $u, $x, $y, $range) !== null;
-    }
-
     /** @return list<array{0:int,1:int}>|null */
     private function path(array $s, array $u, int $x, int $y, int $range): ?array
     {
@@ -592,7 +590,14 @@ final class GameEngine
         }
         $blocked = [];
         foreach ($s['units'] as $v) {
-            if ($v['hp'] > 0 && $v['id'] !== $u['id']) {
+            if ($v['hp'] <= 0 || $v['id'] === $u['id']) {
+                continue;
+            }
+            if ($v['x'] === $x && $v['y'] === $y) {
+                return null;
+            }
+            // Allies make way only in transit. The ally keeps its square.
+            if (! ($s['rules']['ally_pass'] ?? false) || $v['owner_id'] !== $u['owner_id']) {
                 $blocked[$v['x'].','.$v['y']] = true;
             }
         }
@@ -732,11 +737,17 @@ final class GameEngine
         }
     }
 
+    private function accuracy(array $s, array $attacker, string $side): int
+    {
+        return $side === 'rear' && ($s['rules']['rear_hits'] ?? false)
+            ? 100 : CharacterCatalog::get($attacker['character_id'])['accuracy'];
+    }
+
     private function attackPreview(array $s, array $attacker, array $defender): array
     {
         [$i, $j] = [$this->unitIndex($s, $attacker['id']), $this->unitIndex($s, $defender['id'])];
-        $hit = CharacterCatalog::get($attacker['character_id'])['accuracy'];
         $side = $this->attackSide($attacker, $defender);
+        $hit = $this->accuracy($s, $attacker, $side);
         $chances = $this->blockChances($defender);
         $block = $chances[$side];
 

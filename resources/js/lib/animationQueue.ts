@@ -544,11 +544,43 @@ export function createAnimationQueue(options: QueueOptions) {
             if (event.type === "move") {
                 const hops = Math.max(1, event.path.length - 1);
                 const path = event.path.length > 1 ? event.path : [event.from, event.to];
+                const allies: { pose: UnitPose; step: number; dx: number; dy: number }[] = [];
+                function makeWay(progress: number) {
+                    for (const { pose, step, dx, dy } of allies) {
+                        // Ease out before the moving piece arrives, then settle on the original tile.
+                        const distance = Math.min(1, Math.abs(progress - step));
+                        const amount = (1 + Math.cos(distance * Math.PI)) / 2;
+                        pose.lungeX = dx * amount;
+                        pose.lungeZ = dy * amount;
+                    }
+                }
                 next.push({
                     type: "move",
                     duration: reducedMotion ? 0 : hops * ms(TIMING.hopMs),
                     start() {
                         if (event.owner_id !== viewerId) holdOpponentBanner(event.owner_id);
+                        if (reducedMotion || path.length < 3) return;
+                        // Resolve at playback time so queued movement and undo both use the correct positions.
+                        const living = Object.entries(poses).filter(([, p]) => !p.defeated && p.hp !== 0);
+                        for (let step = 1; step < path.length - 1; step++) {
+                            const [x, y] = path[step];
+                            const ally = living.find(([id, p]) =>
+                                id !== event.unit_id && owners[id] === event.owner_id && p.x === x && p.y === y,
+                            );
+                            if (!ally) continue;
+                            const adjacent = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as Tile[]).filter(
+                                ([a, b]) => ![path[step - 1], path[step + 1]].some(
+                                    ([px, py]) => px === x + a && py === y + b,
+                                ),
+                            );
+                            const clear = adjacent.find(([a, b]) =>
+                                x + a >= 0 && y + b >= 0 && x + a < 8 && y + b < 8 &&
+                                !living.some(([, p]) => p.x === x + a && p.y === y + b),
+                            );
+                            const [a, b] = clear ?? adjacent[0];
+                            const stride = clear ? 0.63 : 0.38;
+                            allies.push({ pose: ally[1], step, dx: a * stride, dy: b * stride });
+                        }
                     },
                     run(elapsed) {
                         const pose = ensurePose(event.unit_id);
@@ -562,12 +594,14 @@ export function createAnimationQueue(options: QueueOptions) {
                         const frac = clamp01((elapsed - hop * ms(TIMING.hopMs)) / ms(TIMING.hopMs));
                         const from = path[hop];
                         const to = path[hop + 1] ?? path[hop];
+                        makeWay(hop + frac);
                         pose.facing = bearing(to[0] - from[0], to[1] - from[1]);
                         pose.x = lerp(from[0], to[0], frac);
                         pose.y = lerp(from[1], to[1], frac);
                         pose.lift = Math.sin(Math.PI * frac) * 0.16;
                     },
                     end() {
+                        makeWay(hops);
                         const pose = ensurePose(event.unit_id);
                         pose.facing =
                             event.facing ??

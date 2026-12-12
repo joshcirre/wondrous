@@ -319,7 +319,7 @@ class GameEngineOptionsTest extends TestCase
                 self::assertSame($expected, $preview['block_chances']);
                 self::assertSame($angle, $preview['block_side']);
                 self::assertSame($expected[$angle], $preview['block_chance']);
-                self::assertSame((int) round(95 * (1 - $expected[$angle] / 100)), $preview['land_chance']);
+                self::assertSame($angle === 'rear' ? 100 : (int) round(95 * (1 - $expected[$angle] / 100)), $preview['land_chance']);
                 $shot = $e->apply($s, 1, 'attack', ['unit_id' => '1-warden', 'target_id' => '2-warden']);
                 self::assertSame($angle, $shot['last_action']['side']);
                 self::assertSame($preview['block_chance'], $shot['last_action']['roll']['block_chance']);

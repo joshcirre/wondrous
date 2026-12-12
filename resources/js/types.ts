@@ -59,7 +59,7 @@ export type AttackSide = "front" | "side" | "rear";
 export type AttackOutcome = "hit" | "miss" | "block";
 export type AttackRoll = {
     accuracy: number;
-    hit_roll: number;
+    hit_roll: number | null;
     block_chance: number;
     block_roll: number | null;
 };
@@ -136,6 +136,7 @@ export type GameEvent =
 export type GameEventFrame = GameEvent & { version: number; index: number };
 export type State = {
     guard?: { step: number; cap: number };
+    rules?: { rear_hits: boolean; ally_pass: boolean };
     phase: "lobby" | "draft" | "deployment" | "battle" | "finished";
     players: { id: number; name: string }[];
     host_id: number;
