@@ -216,7 +216,7 @@ class ProgressionDisclosureTest extends TestCase
         self::assertSame(1, $game->state['turn_number']);
         self::assertNull($game->state['scenario'] ?? null);
         $expected = array_column(FirstMatch::playerSquad(), 'character_id');
-        self::assertSame($expected, $game->state['draft_picks'][$user->id]);
+        self::assertSame(['arcanist', 'knight', 'ranger', 'rogue'], $game->state['draft_picks'][$user->id]);
         $playerUnits = array_values(array_filter($game->state['units'], fn ($unit) => $unit['owner_id'] === $user->id));
         self::assertCount(6, $playerUnits);
         self::assertEqualsCanonicalizing($expected, array_column($playerUnits, 'character_id'));
@@ -238,7 +238,7 @@ class ProgressionDisclosureTest extends TestCase
         $game = $this->practice($user);
 
         self::assertSame('deployment', $game->phase);
-        self::assertSame(array_column(FirstMatch::playerSquad(), 'character_id'), $game->state['draft_picks'][$user->id]);
+        self::assertSame(['arcanist', 'knight', 'ranger', 'rogue'], $game->state['draft_picks'][$user->id]);
         self::assertContains(ComputerOpponent::ID, $game->state['ready']);
         self::assertNotContains($user->id, $game->state['ready']);
         $playerUnits = array_values(array_filter($game->state['units'], fn ($unit) => $unit['owner_id'] === $user->id));

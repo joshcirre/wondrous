@@ -82,6 +82,15 @@ test("profile uses the current roster and recruits exactly the selected speciali
     await expect(page.locator(".rank-sign")).toContainText("50 crowns");
     await expect(page.locator(".preference-slots img")).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+    await page.goto("/guide");
+    await key(page, "Footmen").click();
+    await expect(page.locator(".book-preview")).toContainText("Footman");
+    await expect(page.locator(".book-preview")).not.toContainText("mana");
+    await expect(page.locator(".champion-book .skill-note")).toContainText("No special");
+    await capture(page, "footman-guide");
+    await accessible(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
 test("a single search follows the player, handles a decline and starts a scored match only on mutual acceptance", async ({
@@ -149,6 +158,7 @@ test("a single search follows the player, handles a decline and starts a scored 
             await expect(p.locator(".prepare-sheet")).toBeVisible({ timeout: 10000 });
             await expect(p.locator(".live-clock")).toHaveText(/0:[0-4][0-9]/);
             await expect(p.locator(".picks button")).toHaveCount(3);
+            await expect(p.locator(".lineup .soldier-slot")).toHaveCount(0);
         }
         expect(page.url()).toEqual(phone.url());
         const url = page.url();
@@ -156,6 +166,7 @@ test("a single search follows the player, handles a decline and starts a scored 
         const first =
             (await page.locator(".prepare-intro h1").innerText()) === "Pick a champion" ? page : phone;
         const second = first === page ? phone : page;
+        await expect(first.locator(".prepare-intro")).toContainText("Pick 1 of 6");
         await capture(phone, "ranked-draft");
         await first.locator(".picks button").first().click();
         await first.locator(".pick-foot button").click();
@@ -233,7 +244,7 @@ test("a timed duel survives a lost connection without extra moves or a new turn 
         const first =
             (await page.locator(".prepare-intro h1").innerText()) === "Pick a champion" ? page : phone;
         const second = first === page ? phone : page;
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 8; i++) {
             const p = i % 2 ? second : first;
             await expect(p.locator(".prepare-intro h1")).toHaveText("Pick a champion");
             await p.locator(".picks button").first().click();
@@ -283,9 +294,11 @@ test("a timed duel survives a lost connection without extra moves or a new turn 
         const before = await state(page);
         await phone.context().setOffline(true);
         await expect(phone.getByRole("alert")).toContainText("Reconnecting");
-        const initial = first === page ? "B1" : "B8";
-        const destination = first === page ? "B2" : "B7";
+        const initial = first === page ? "D2" : "D7";
+        const destination = first === page ? "D3" : "D6";
+        await expect(square(page, initial)).toHaveAccessibleName(/Footman/);
         await square(page, initial).click();
+        await expect(page.locator(".order.skill, .hero-sheet .mana")).toHaveCount(0);
         await page.locator(".order.move").click();
         await square(page, destination).click();
         await expect(board(page).locator(".square.current")).toHaveAttribute(

@@ -22,7 +22,7 @@ export type Character = {
         recovery: number;
         range: number;
         target: string;
-    };
+    } | null;
     passive: string;
 };
 export type Catalog = Record<string, Character>;
@@ -138,7 +138,7 @@ export type GameEvent =
 export type GameEventFrame = GameEvent & { version: number; index: number };
 export type State = {
     guard?: { step: number; cap: number };
-    rules?: { rear_hits: boolean; ally_pass: boolean };
+    rules?: { rear_hits: boolean; ally_pass: boolean; footmen?: boolean };
     matchmaking?: { pool: "ranked" | "casual" | "rematch"; grace: number; draft: number; deployment: number; battle: number };
     ratings?: Record<string, number>;
     phase: "lobby" | "draft" | "deployment" | "battle" | "finished";

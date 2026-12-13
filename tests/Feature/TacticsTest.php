@@ -17,12 +17,12 @@ class TacticsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guests_and_players_can_try_five_closed_positions_without_a_match_or_reward(): void
+    public function test_guests_and_players_can_try_six_closed_positions_without_a_match_or_reward(): void
     {
         $this->withoutVite();
         $this->get('/tactics')->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('Tactics')->has('challenges', 5)->where('challenges.4.experimental', true));
-        $answers = ['D5', 'east', 'C5', 'C3', 'D5'];
+            ->component('Tactics')->has('challenges', 6)->where('challenges.4.experimental', true));
+        $answers = ['D5', 'east', 'C5', 'C3', 'D5', 'D2'];
         foreach ((new Challenges)->all() as $i => $lesson) {
             $choices = collect($lesson['choices']);
             self::assertSame([$answers[$i]], $choices->where('solved', true)->pluck('key')->all());

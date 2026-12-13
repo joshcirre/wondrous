@@ -39,7 +39,7 @@ class GuestPracticeTest extends TestCase
         $this->play($opening, 'move', ['unit_id' => ['1-knight'], 'x' => 3, 'y' => 4])->assertUnprocessable();
         $this->play($opening, 'move', ['unit_id' => '1-knight', 'x' => 8, 'y' => 4])->assertUnprocessable();
         $this->play($opening, 'move', ['unit_id' => '-1-knight', 'x' => 6, 'y' => 4])->assertUnprocessable();
-        $this->play($opening, 'skill', ['unit_id' => '1-cleric', 'target_id' => '1-knight'])->assertUnprocessable();
+        $this->play($opening, 'skill', ['unit_id' => '1-arcanist', 'target_id' => '-1-warden'])->assertUnprocessable();
         $moved = $this->play($opening, 'move', ['unit_id' => '1-knight', 'x' => 3, 'y' => 4])->assertOk()->json('game');
         $this->play($opening, 'end_turn')->assertConflict();
         $this->getJson('/practice/state')->assertJsonPath('game.state.active_unit_id', '1-knight');
@@ -129,7 +129,7 @@ class GuestPracticeTest extends TestCase
         self::assertTrue($miss['options']['units']['1-knight']['skill']['usable']);
         self::assertEmpty($miss['options']['units']['1-knight']['attack']);
         $this->play($miss, 'attack', $knight)->assertUnprocessable();
-        $this->play($miss, 'skill', ['unit_id' => '1-cleric', 'target_id' => '1-knight'])->assertUnprocessable();
+        $this->play($miss, 'skill', ['unit_id' => '1-arcanist', 'target_id' => '-1-warden'])->assertUnprocessable();
         $turned = $this->play($miss, 'face', $knight + ['facing' => 'west'])->assertOk()->json('game');
         $bash = $this->play($turned, 'skill', $knight)->assertOk()->json('game');
         self::assertSame('Shield Bash', $bash['state']['last_action']['skill']);

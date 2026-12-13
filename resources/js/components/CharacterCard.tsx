@@ -61,7 +61,7 @@ export default function CharacterCard({
                         {c.armor}
                     </span>
                 </div>
-                {!compact && (
+                {!compact && c.skill && (
                     <div className="card-skill">
                         <strong>{c.skill.name}</strong>
                         <p>{c.skill.description}</p>

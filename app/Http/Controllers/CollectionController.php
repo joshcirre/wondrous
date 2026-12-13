@@ -17,7 +17,7 @@ class CollectionController extends Controller
 {
     public function index(Request $r)
     {
-        return Inertia::render('Collection', ['catalog' => CharacterCatalog::all(), 'owned' => $r->user()->collection ?? [], 'loadout' => $r->user()->loadout ?? []]);
+        return Inertia::render('Collection', ['catalog' => CharacterCatalog::champions(), 'owned' => $r->user()->collection ?? [], 'loadout' => $r->user()->loadout ?? []]);
     }
 
     public function loadout(Request $r)
@@ -32,7 +32,7 @@ class CollectionController extends Controller
     public function recruit(Request $request)
     {
         abort_unless(Progression::for($request->user())['unlocks']['loadouts'], 422, Progression::LOADOUTS_HINT);
-        $specialists = array_keys(array_filter(CharacterCatalog::all(), fn ($champion) => ! $champion['standard']));
+        $specialists = array_keys(array_filter(CharacterCatalog::champions(), fn ($champion) => ! $champion['standard']));
         $id = $request->validate(['character_id' => ['required', 'string', Rule::in($specialists)]])['character_id'];
 
         return DB::transaction(function () use ($request, $id) {
@@ -89,7 +89,7 @@ class CollectionController extends Controller
             return redirect('/');
         }
 
-        return Inertia::render('Rankings', ['catalog' => CharacterCatalog::all(), 'players' => User::select('id', 'name', 'avatar_character_id', 'rating', 'ranked_wins', 'ranked_games')
+        return Inertia::render('Rankings', ['catalog' => CharacterCatalog::champions(), 'players' => User::select('id', 'name', 'avatar_character_id', 'rating', 'ranked_wins', 'ranked_games')
             ->where('ranked_games', '>', 0)->orderByDesc('rating')->orderByDesc('ranked_wins')->orderBy('id')->limit(100)->get()]);
     }
 }

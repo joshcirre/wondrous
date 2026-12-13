@@ -17,7 +17,7 @@ class GameEngineTest extends TestCase
     private function deployment(): array
     {
         $e = $this->engine();
-        $s = $e->create(1, 'Alice');
+        $s = $e->create(1, 'Alice', footmen: false);
         $s = $e->apply($s, 2, 'join', ['id' => 2, 'name' => 'Bob']);
         for ($n = 0; $n < 12; $n++) {
             $id = $s['turn_player_id'];
@@ -352,7 +352,7 @@ class GameEngineTest extends TestCase
 
     public function test_collection_contains_twelve_distinct_character_skills(): void
     {
-        $all = CharacterCatalog::all();
+        $all = CharacterCatalog::champions();
         self::assertCount(12, $all);
         self::assertCount(8, array_filter($all, fn ($c) => $c['standard']));
         self::assertCount(12, array_unique(array_column(array_column($all, 'skill'), 'name')));

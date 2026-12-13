@@ -50,7 +50,7 @@ class DecidingMomentTest extends TestCase
         self::assertArrayHasKey('rear_hits', LessonCatalog::END_LESSON);
         self::assertArrayHasKey('blocked', LessonCatalog::END_LESSON);
         self::assertArrayHasKey('resting_defeat', LessonCatalog::END_LESSON);
-        self::assertSame('Keep your champions close enough to cover each other.', LessonCatalog::END_LESSON['fallback']);
+        self::assertSame('Keep your pieces close enough to cover each other.', LessonCatalog::END_LESSON['fallback']);
     }
 
     public function test_earliest_defeat_that_never_lost_the_lead(): void

@@ -278,7 +278,7 @@ export default function Lobby() {
                                                         "/" +
                                                         placements
                                                       : " · Ranked duel")
-                                                : "Live duel · No Elo at stake")}
+                                                : "2 Footmen + 4 champions · Unrated")}
                                     </p>
                                     <button
                                         type="button"
@@ -444,7 +444,7 @@ export default function Lobby() {
                     </button>
                     <p>
                         {unlocks.draft
-                            ? "Choose six champions, then set your formation."
+                            ? "Two Footmen join your four champion picks."
                             : unlocks.formation
                               ? "Set your formation with the starter team."
                               : "Start with a ready-made team."}

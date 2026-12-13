@@ -45,8 +45,8 @@ final class LessonCatalog
     public const END_LESSON = [
         'rear_hits' => 'They reached your rear twice. Face the threat before you end your turn.',
         'blocked' => 'Your attacks were blocked twice. Find the rear, or a skill that always hits.',
-        'resting_defeat' => 'A champion fell while resting. Do not leave them spent in range.',
-        'fallback' => 'Keep your champions close enough to cover each other.',
+        'resting_defeat' => 'A resting piece fell. Keep an ally close to cover it.',
+        'fallback' => 'Keep your pieces close enough to cover each other.',
     ];
 
     public static function isHealer(string $characterId): bool
@@ -62,11 +62,11 @@ final class LessonCatalog
         $lessons = [
             1 => [
                 'title' => 'Select, move, attack',
-                'body' => 'Click a champion, then a gold tile, then an enemy in range. One champion acts each turn.',
+                'body' => 'Pick a piece, a gold tile and an enemy in range. One piece acts each turn.',
             ],
             2 => [
                 'title' => 'Recovery',
-                'body' => 'The champion who just attacked is resting. Pick someone else this turn.',
+                'body' => 'Your attacker is resting. Pick another piece this turn.',
             ],
             3 => [
                 'title' => 'Facing',

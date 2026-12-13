@@ -15,7 +15,7 @@ class ProfileController extends Controller
 {
     public function show()
     {
-        return Inertia::render('Profile', ['catalog' => CharacterCatalog::all()]);
+        return Inertia::render('Profile', ['catalog' => CharacterCatalog::champions()]);
     }
 
     public function update(Request $request)
@@ -26,7 +26,7 @@ class ProfileController extends Controller
             'name' => ['required', 'string', 'max:24', new CommanderName],
             'username' => ['required', 'string', 'min:3', 'max:24', 'regex:/^[a-z0-9_]+$/', Rule::unique('users')->ignore($user->id), new CommanderName],
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
-            'avatar_character_id' => ['required', Rule::in(array_keys(CharacterCatalog::all()))],
+            'avatar_character_id' => ['required', Rule::in(array_keys(CharacterCatalog::champions()))],
             'current_password' => [Rule::requiredIf($request->input('email') !== $user->email), 'nullable', 'current_password'],
         ]);
         unset($data['current_password']);

@@ -166,7 +166,7 @@ export default function Board({
                         const onPath =
                             path && path.slice(1).some(([x, y]) => x === pos.x && y === pos.y);
                         const color =
-                            step === "skill" && champion?.skill.target !== "enemy" ? "healing" : step;
+                            step === "skill" && champion?.skill?.target !== "enemy" ? "healing" : step;
                         const ready =
                             (step === "choose" || (step === "deploy" && !piece)) &&
                             turn.ready.some((u) => u.id === unit?.id);
@@ -196,7 +196,7 @@ export default function Board({
                             }).map((s) => s.label);
                             label =
                                 (target && champion
-                                    ? (step === "skill" ? champion.skill.name + " on " : "Attack ") +
+                                    ? (step === "skill" && champion.skill ? champion.skill.name + " on " : "Attack ") +
                                       name +
                                       ", " +
                                       forecast(target, unit, champion)

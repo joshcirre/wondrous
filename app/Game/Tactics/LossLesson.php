@@ -124,7 +124,7 @@ final class LossLesson
                 continue;
             }
             $skill = CharacterCatalog::get($unit['character_id'])['skill'];
-            if ($skill['target'] !== 'enemy' || $unit['mana'] < $skill['cost']) {
+            if (! $skill || $skill['target'] !== 'enemy' || $unit['mana'] < $skill['cost']) {
                 continue;
             }
             $cast = ['unit_id' => $unit['id'], 'target_id' => $attacker['id']];
@@ -208,7 +208,8 @@ final class LossLesson
     {
         $actor = $attacker['owner_id'];
         $c = CharacterCatalog::get($attacker['character_id']);
-        $range = max($c['range'], $c['skill']['target'] === 'enemy' ? $c['skill']['range'] : 0);
+        $hasAttackSkill = ($c['skill']['target'] ?? null) === 'enemy';
+        $range = max($c['range'], $hasAttackSkill ? $c['skill']['range'] : 0);
         if (self::distance($attacker, $tile) > $c['move'] + $range) {
             return null;
         }
@@ -219,10 +220,7 @@ final class LossLesson
                 continue;
             }
             $position = $origin === $attacker ? $reply : $this->engine->apply($reply, $actor, 'move', $payload + $origin);
-            foreach (['attack', 'skill'] as $type) {
-                if ($type === 'skill' && $c['skill']['target'] !== 'enemy') {
-                    continue;
-                }
+            foreach ($hasAttackSkill ? ['attack', 'skill'] : ['attack'] as $type) {
                 try {
                     $this->engine->apply($position, $actor, $type, $payload);
 

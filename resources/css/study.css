@@ -90,6 +90,7 @@
 .puzzle-tabs {
     border-top: 1px solid #f0bf654d;
     padding-top: 14px;
+    gap: clamp(2px, 1vw, 9px);
 }
 .puzzle-tabs button,
 .study-tools button {
@@ -107,6 +108,7 @@
 }
 .puzzle-tabs button {
     flex: 1;
+    min-width: 0;
 }
 .study-tools button {
     gap: 7px;

@@ -44,7 +44,7 @@ class GameEventsTest extends TestCase
     {
         $user = User::factory()->create();
         $game = $this->practice($user);
-        foreach (['ranger', 'arcanist', 'cleric', 'rogue', 'pyromancer', 'druid'] as $id) {
+        foreach (['ranger', 'arcanist', 'pyromancer', 'druid'] as $id) {
             $this->act($game, $user, 'draft', ['character_id' => $id]);
         }
         $this->act($game, $user, 'ready');
@@ -88,7 +88,7 @@ class GameEventsTest extends TestCase
         [$host, $guest] = $this->users();
         $game = Game::where('code', $this->actingAs($host)->postJson('/games', ['name' => 'Fog of war', 'ranked' => false])->json('code'))->firstOrFail();
         $this->act($game, $guest, 'join');
-        for ($i = 0; $i < 12; $i++) {
+        for ($i = 0; $i < 8; $i++) {
             $player = $game->state['turn_player_id'] === $host->id ? $host : $guest;
             $this->act($game, $player, 'draft', ['character_id' => $game->state['offers'][$player->id][0]]);
         }
@@ -123,7 +123,7 @@ class GameEventsTest extends TestCase
         [$host, $guest] = $this->users();
         $game = Game::where('code', $this->actingAs($host)->postJson('/games', ['name' => 'Legacy replay', 'ranked' => false])->json('code'))->firstOrFail();
         $this->act($game, $guest, 'join');
-        for ($i = 0; $i < 12; $i++) {
+        for ($i = 0; $i < 8; $i++) {
             $player = $game->state['turn_player_id'] === $host->id ? $host : $guest;
             $this->act($game, $player, 'draft', ['character_id' => $game->state['offers'][$player->id][0]]);
         }

@@ -1,10 +1,9 @@
 import { Head, Link, usePage } from "@inertiajs/react";
 import { useState } from "react";
 import Shell from "../components/Shell";
-import { Emblem, art } from "../court/Art";
-import { Help } from "../court/Panels";
+import { art } from "../court/Art";
+import { Help, AbilityNote } from "../court/Panels";
 import { roles } from "../court/Orders";
-import { restLabel } from "../court/turn";
 import type { Shared } from "../types";
 
 export default function Guide() {
@@ -17,7 +16,7 @@ export default function Guide() {
             <div className="field-guide">
                 <section>
                     <h1>How to play</h1>
-                    <Help rules={{ rear_hits: true, ally_pass: true }} />
+                    <Help rules={{ rear_hits: true, ally_pass: true, footmen: true }} />
                     <details>
                         <summary>Moving and blocking</summary>
                         <p>
@@ -38,7 +37,7 @@ export default function Guide() {
                     <details>
                         <summary>Rest, mana and effects</summary>
                         <p>
-                            Moving alone lets a champion act again next turn. Attacking or casting makes
+                            Moving alone lets a piece act again next turn. Attacking or casting makes
                             them rest for one turn. Arcane Lance costs two turns of rest.
                         </p>
                         <p>
@@ -47,16 +46,19 @@ export default function Guide() {
                         </p>
                         <p>
                             Stun prevents all actions. Root stops movement. Burn deals 8 damage at the
-                            end of each affected turn. Ward adds 12 armor. Inspect a champion to check
+                            end of each affected turn. Ward adds 12 armor. Inspect a piece to check
                             time remaining.
                         </p>
                     </details>
                     <details>
                         <summary>Draft and formation</summary>
                         <p>
-                            Take turns picking six different champions. Your opponent sees your picks.
-                            Next, place them in your two home rows. Pick two pieces to swap them. Both
-                            formations stay hidden until both players lock in.
+                            Casual, practice and private games give you two Footmen. Pick four different
+                            champions to join them. In Ranked, pick six different champions instead.
+                        </p>
+                        <p>
+                            Your opponent sees your picks. Arrange your six pieces in your two home rows.
+                            Tap two to swap them. Both formations stay hidden until both players lock in.
                         </p>
                         <p>
                             In solo practice, you unlock formation after one finished match and the
@@ -93,9 +95,19 @@ export default function Guide() {
                     </details>
                 </section>
                 <section className="champion-book">
-                    <h2>Meet the champions</h2>
+                    <h2>Meet the pieces</h2>
                     <div className="book-picks">
-                        {Object.values(catalog).map((champ) => (
+                        <button
+                            type="button"
+                            className="book-footmen"
+                            onClick={() => pick("footman")}
+                            aria-pressed={id === "footman"}
+                        >
+                            <img src={art + "pieces/footman.webp"} alt="" />
+                            <img src={art + "pieces/footman.webp"} alt="" />
+                            Footmen
+                        </button>
+                        {Object.values(catalog).filter((champ) => champ.skill).map((champ) => (
                             <button
                                 key={champ.id}
                                 type="button"
@@ -114,7 +126,7 @@ export default function Guide() {
                             <h3>{c.name}</h3>
                             <p>{roles[id]}</p>
                             <p>
-                                {c.hp} HP · {c.mana} mana
+                                {c.hp} HP{c.skill && ` · ${c.mana} mana`}
                             </p>
                         </div>
                     </div>
@@ -132,18 +144,7 @@ export default function Guide() {
                             <b>{c.armor}</b>Armor
                         </div>
                     </div>
-                    <div className="skill-note">
-                        <Emblem name="skill" />
-                        <div>
-                            <h3>{c.skill.name}</h3>
-                            <p>{c.skill.description}</p>
-                            <small>
-                                {c.skill.cost} mana ·{" "}
-                                {c.skill.range ? "Range " + c.skill.range : "All allies"} ·{" "}
-                                {restLabel(c)} · {c.skill.cooldown} turns to recharge
-                            </small>
-                        </div>
-                    </div>
+                    <AbilityNote character={c} />
                     {id === "herald" && <p>{c.passive}</p>}
                     <Link href="/" className="game-button go">
                         Back to lobby

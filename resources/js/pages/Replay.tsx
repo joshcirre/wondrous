@@ -9,6 +9,7 @@ import {
     ChevronRightIcon,
 } from "@heroicons/react/16/solid";
 import Review from "../court/Review";
+import { lineup } from "../court/formation";
 import GameDisplay from "../components/GameDisplay";
 import { Eyebrow } from "../components/Shell";
 import { Portrait } from "../components/CharacterCard";
@@ -98,6 +99,7 @@ export default function Replay() {
     const frame = frames[index];
     const state = frame?.state || game.state;
     const selected = state.units.find((u) => u.id === selectedId);
+    const selectedKind = selected && catalog[selected.character_id];
     const boundaries = useMemo(
         () =>
             frames.flatMap((f, i) =>
@@ -472,11 +474,8 @@ export default function Replay() {
                                         <div key={p.id}>
                                             <strong>{p.name}</strong>
                                             <div>
-                                                {(
-                                                    state.draft_picks[p.id] ||
-                                                    []
-                                                ).map((id) => (
-                                                    <figure key={id}>
+                                                {lineup(state, p.id).pieces.map((id, slot) => (
+                                                    <figure key={slot}>
                                                         <Portrait id={id} />
                                                         <figcaption>
                                                             {catalog[id].name}
@@ -489,7 +488,7 @@ export default function Replay() {
                                 </div>
                             )}
                             <p className="canvas-instructions">
-                                Drag to orbit · Select a champion to inspect ·
+                                Drag to orbit · Select a piece to inspect ·
                                 Arrow keys step through actions
                             </p>
                         </div>
@@ -521,13 +520,13 @@ export default function Replay() {
                                     <div className="unit-details">
                                         <p>
                                             Health {selected.hp}/
-                                            {selected.max_hp} · Mana{" "}
-                                            {selected.mana}/{selected.max_mana}
+                                            {selected.max_hp}
+                                            {selected.max_mana > 0 && ` · Mana ${selected.mana}/${selected.max_mana}`}
                                         </p>
                                         <p>
                                             Facing {selected.facing} · Recovery{" "}
-                                            {selected.recovery} · Cooldown{" "}
-                                            {selected.cooldown}
+                                            {selected.recovery}
+                                            {selectedKind?.skill && ` · Cooldown ${selected.cooldown}`}
                                         </p>
                                         <p>
                                             {Object.entries(selected.statuses)
@@ -536,18 +535,8 @@ export default function Replay() {
                                                 .join(" · ") ||
                                                 "No status effects"}
                                         </p>
-                                        <strong>
-                                            {
-                                                catalog[selected.character_id]
-                                                    .skill.name
-                                            }
-                                        </strong>
-                                        <p>
-                                            {
-                                                catalog[selected.character_id]
-                                                    .skill.description
-                                            }
-                                        </p>
+                                        <strong>{selectedKind?.skill?.name ?? "Basic attack"}</strong>
+                                        <p>{selectedKind?.skill?.description ?? selectedKind?.passive}</p>
                                     </div>
                                 </>
                             ) : (

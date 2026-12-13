@@ -17,7 +17,7 @@ class GameEngineOptionsTest extends TestCase
     private function deployment(): array
     {
         $e = $this->engine();
-        $s = $e->create(1, 'Alice');
+        $s = $e->create(1, 'Alice', footmen: false);
         $s = $e->apply($s, 2, 'join', ['id' => 2, 'name' => 'Bob']);
         for ($n = 0; $n < 12; $n++) {
             $id = $s['turn_player_id'];
@@ -330,7 +330,7 @@ class GameEngineOptionsTest extends TestCase
     public function test_casting_stops_basic_attacks_for_the_displayed_number_of_owner_turns(): void
     {
         $e = $this->engine();
-        foreach (CharacterCatalog::all() as $id => $champion) {
+        foreach (CharacterCatalog::champions() as $id => $champion) {
             $unit = '1-'.$id;
             $rest = $id === 'arcanist' ? 2 : 1;
             self::assertSame($rest, $champion['skill']['recovery'], $id);

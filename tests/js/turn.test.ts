@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { lineup } from "../../resources/js/court/formation.ts";
 import { describe, it } from "node:test";
 import {
     badge,
@@ -181,6 +182,37 @@ function setup() {
 }
 
 describe("the turn guide", () => {
+    it("keeps both Footmen in draft and replay lineups without counting them as picks", () => {
+        const { state } = setup();
+        state.draft_picks = { 1: ["knight", "ranger"] };
+        assert.equal(lineup(state, 1).limit, 6);
+        state.rules = { rear_hits: true, ally_pass: true, footmen: true };
+        assert.deepEqual(lineup(state, 1), {
+            pieces: ["footman", "footman", "knight", "ranger"],
+            fixed: 2,
+            limit: 4,
+            picks: ["knight", "ranger"],
+        });
+        assert.deepEqual(state.draft_picks[1], ["knight", "ranger"]);
+    });
+    it("switches between identical Footmen and ignores a stale special selection", () => {
+        const { state, game, entry, backup, foe } = setup();
+        const soldier = { ...knight, id: "footman", name: "Footman", skill: null, mana: 0 };
+        const left = { ...unit(soldier, 1, 2, 3), id: "1-footman-1" };
+        const right = { ...unit(soldier, 1, 4, 3), id: "1-footman-2" };
+        state.units = [left, right, foe];
+        game.lesson = null;
+        backup.attack = [attack];
+        game.options!.units = { [left.id]: entry, [right.id]: backup };
+        game.options!.cues!.skill_strip = true;
+        const turn = (id: string) => getTurn(game, { ...catalog, footman: soldier }, 1, id, "skill");
+        assert.equal(turn(left.id).step, "move");
+        assert.equal(turn(right.id).step, "attack");
+        assert.equal(turn(right.id).showSkill, false);
+        assert.deepEqual(commandOptions(game, turn(right.id)).map((c) => c.mode), ["move", "attack"]);
+        state.active_unit_id = left.id;
+        assert.equal(turn(right.id).piece?.id, left.id);
+    });
     it("rotates the entire pose and the controls together for the second seat", () => {
         assert.deepEqual(
             facing.map((d) => viewFacing(d, false)),

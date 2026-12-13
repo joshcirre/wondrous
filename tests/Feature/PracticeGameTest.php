@@ -57,7 +57,7 @@ class PracticeGameTest extends TestCase
         $user = User::factory()->create();
         $this->ensureProgressionUnlocked($user);
         $game = $this->practice($user);
-        foreach (['ranger', 'arcanist', 'cleric', 'rogue', 'pyromancer', 'druid'] as $id) {
+        foreach (['ranger', 'arcanist', 'pyromancer', 'druid'] as $id) {
             $this->act($game, 'draft', ['character_id' => $id]);
         }
         self::assertSame('deployment', $game->phase);
@@ -86,7 +86,7 @@ class PracticeGameTest extends TestCase
         $this->ensureProgressionUnlocked($user);
         $before = $user->fresh()->only('rating', 'currency', 'wins', 'losses', 'collection');
         $game = $this->practice($user);
-        for ($i = 0; $i < 6; $i++) {
+        for ($i = 0; $i < 4; $i++) {
             $this->act($game, 'draft', ['character_id' => $game->state['offers'][$user->id][0]]);
         }
         $this->act($game, 'ready');

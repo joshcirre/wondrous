@@ -6,7 +6,7 @@ import { facing, type Turn } from "./turn";
 
 export const art = "/images/court/";
 export function portrait(id: string, rival = false) {
-    const team = rival && ["rogue", "herald", "pyromancer"].includes(id) ? "red-" : "";
+    const team = rival && ["rogue", "herald", "pyromancer", "footman"].includes(id) ? "red-" : "";
     return art + "heroes/" + team + id + ".webp";
 }
 

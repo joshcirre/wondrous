@@ -56,7 +56,7 @@ function isBehind(tile: Square, foe: Unit) {
 }
 
 export function reachableFrom(move: Square, champion: Character, enemies: Unit[], special: boolean) {
-    return enemies.filter((u) => distance(move, u) <= (special ? champion.skill.range : champion.range));
+    return enemies.filter((u) => distance(move, u) <= (special ? (champion.skill?.range ?? 0) : champion.range));
 }
 
 export function getTurn(
@@ -86,7 +86,7 @@ export function getTurn(
     const moves = state.moved ? [] : legal?.moves ?? [];
     const attacks = state.acted ? [] : legal?.attack ?? [];
     const missed = state.last_action?.type === "attack" && state.last_action.outcome === "miss";
-    const showSkill = !!legal && !!(options?.cues?.skill_strip ?? true);
+    const showSkill = !!champion?.skill && !!legal && !!(options?.cues?.skill_strip ?? true);
     const skills =
         showSkill && (!state.acted || missed) && legal?.skill.usable && champion
             ? legal.skill.targets.filter((t) => {
@@ -113,10 +113,10 @@ export function getTurn(
         !ready.length &&
         allies.length > 0 &&
         allies.every((u) => u.recovery > 0 || u.statuses.stun > 0);
-    const wantsSpecial = game.lesson?.step === 4 && champion?.skill.target === "enemy";
+    const wantsSpecial = game.lesson?.step === 4 && champion?.skill?.target === "enemy";
     const charged = !!(
         showSkill &&
-        champion &&
+        champion?.skill &&
         piece &&
         !piece.cooldown &&
         piece.mana >= champion.skill.cost
@@ -162,14 +162,14 @@ export function getTurn(
                 ? []
                 : healer
                   ? allies.filter((u) => u !== piece && healingHelps(champion, u))
-                  : champion.skill.target === "enemy"
+                  : champion.skill?.target === "enemy"
                     ? enemies
                     : [];
         for (const move of moves) {
             const inRange = reachableFrom(move, champion, enemies, specialMove);
             if (inRange.length) threats.set(coordinate(move), inRange);
             else {
-                const spell = spellCandidates.find((u) => distance(move, u) <= champion.skill.range);
+                const spell = spellCandidates.find((u) => distance(move, u) <= (champion.skill?.range ?? 0));
                 if (spell) spells.set(coordinate(move), spell);
             }
         }
@@ -260,7 +260,8 @@ export function blockOdds(unit: Unit, champion: Character) {
 }
 
 export function restLabel(champion: Character) {
-    return champion.skill.recovery === 1 ? "Rest 1 turn" : "Rest " + champion.skill.recovery + " turns";
+    const turns = champion.skill?.recovery ?? 1;
+    return turns === 1 ? "Rest 1 turn" : "Rest " + turns + " turns";
 }
 
 export function forecast(target: Target, unit: Unit, champion: Character) {
@@ -328,7 +329,7 @@ export function commandOptions(game: Game, turn: Turn): CommandOption[] {
             result: strike,
         },
     ];
-    if (turn.showSkill || cast) {
+    if (champion.skill && (turn.showSkill || cast)) {
         let detail = "No target";
         if (turn.canCast) detail = champion.skill.cost + " mana";
         else if (piece.cooldown) detail = piece.cooldown + (piece.cooldown === 1 ? " turn" : " turns");
@@ -371,13 +372,13 @@ export function hint(game: Game, turn: Turn, catalog: Catalog, aim: Square | nul
             const status = unit.statuses.stun ? "Stunned" : unit.recovery ? "Resting" : stats.role;
             return [stats.name, status + " · " + unit.hp + " HP · Range " + stats.range];
         }
-        return ["Choose a champion", "Pick a blue piece."];
+        return ["Choose a piece", "Pick a blue piece that’s ready."];
     }
     if (step === "wait") return ["Opponent’s turn", "Watch their move or inspect a piece."];
     if (step === "deploy")
         return piece
             ? ["Place your " + champion?.name.split(" ").at(-1), "Pick a home tile to move or swap."]
-            : ["Set your formation", "Pick a piece to rearrange your back rows."];
+            : ["Set your formation", state.rules?.footmen ? "Your Footmen start up front. Tap to rearrange." : "Pick a piece to rearrange your back rows."];
     if (step === "end") {
         if (turn.forcedPass) return ["No one can act", "Passing to the computer…"];
         const action = state.last_action;
@@ -386,7 +387,7 @@ export function hint(game: Game, turn: Turn, catalog: Catalog, aim: Square | nul
                 "Missed",
                 piece?.cooldown
                     ? "Your special is cooling down."
-                    : piece && champion && piece.mana < champion.skill.cost
+                    : piece && champion?.skill && piece.mana < champion.skill.cost
                       ? "Not enough mana for your special."
                       : "No special targets in reach.",
             ];
@@ -411,7 +412,7 @@ export function hint(game: Game, turn: Turn, catalog: Catalog, aim: Square | nul
                 action.damage + " damage!",
                 action.side === "rear"
                     ? state.rules?.rear_hits ? "Rear attacks always hit." : "A rear attack can’t be blocked."
-                    : "Your champion rests next turn.",
+                    : "This piece rests next turn.",
             ];
         if (action?.type === "skill" && piece) return [action.skill + "!", castResult(action, piece)];
         if (!piece) return ["No one is ready", "End your turn to recover."];
@@ -470,7 +471,7 @@ export function hint(game: Game, turn: Turn, catalog: Catalog, aim: Square | nul
         targets.find((t) => turn.units.some((u) => u.id === t.target_id && aim && isHere(u, aim))) ??
         (targets.length === 1 ? targets[0] : undefined);
     const unit = target && turn.units.find((u) => u.id === target.target_id);
-    if (step === "skill") {
+    if (step === "skill" && champion.skill) {
         const ally = champion.skill.target === "ally";
         const text = missed ? "Miss! Try " + champion.skill.name : champion.skill.name;
         const effect =

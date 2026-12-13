@@ -3,6 +3,7 @@
 namespace App\Game\Tactics;
 
 use App\Game\CharacterCatalog;
+use App\Game\Formation;
 use App\Game\GameEngine;
 use LogicException;
 
@@ -18,7 +19,7 @@ final class Challenges
 
     public function all(): array
     {
-        return [$this->passage(), $this->guard(), $this->backstab(), $this->root(), $this->swap()];
+        return [$this->passage(), $this->guard(), $this->backstab(), $this->root(), $this->swap(), $this->line()];
     }
 
     private function position(int $turn, array $units): array
@@ -60,6 +61,41 @@ final class Challenges
     private function handoff(array $state): array
     {
         return $this->engine->apply($state, $state['turn_player_id'], 'end_turn', []);
+    }
+
+    /** Even a resting Footman holds a square. Test every legal approach to the Ranger. */
+    private function line(): array
+    {
+        $pair = Formation::squad([
+            ['character_id' => 'footman', 'facing' => 'north', ...$this->tile('C1')],
+            ['character_id' => 'footman', 'facing' => 'west', ...$this->tile('E3')],
+        ], 1);
+        $pair[0]['recovery'] = 1;
+        $soldier = $pair[1]['id'];
+        $ranger = $this->piece(1, 'ranger', 'D1', 'north', 24);
+        $rogue = $this->piece(2, 'rogue', 'B3', 'east');
+        $state = $this->position(13, [...$pair, $ranger, $rogue]);
+        $choices = [];
+        foreach (['C2', 'D2', 'E2'] as $square) {
+            $moved = $this->move($state, $soldier, $square);
+            $reply = $this->handoff($moved);
+            $moves = $this->engine->options($reply, 2)['units'][$rogue['id']]['moves'];
+            $opening = array_find($moves, fn ($m) => abs($m['x'] - $ranger['x']) + abs($m['y'] - $ranger['y']) === 1);
+            $events = $moved['events'];
+            if ($opening) {
+                $approach = $this->move($reply, $rogue['id'], Lesson::square($opening));
+                $reply = $this->strike($approach, $rogue['id'], $ranger['id']);
+                array_push($events, ...$approach['events'], ...$reply['events']);
+            }
+            $choices[] = Lesson::choice($square, ! $opening, $opening ? 'A gap in the line' : 'Ranger safe!',
+                $opening ? 'The Rogue slipped through '.Lesson::square($opening).' to reach your Ranger.'
+                    : 'Your Footmen cover C1 and D2. The only other way in, E1, is five steps away.',
+                $reply, $events);
+        }
+
+        return Lesson::position($state, $soldier, $rogue['id'], 'move', 'Hold the line',
+            'Move the ready Footman to keep the Rogue away from your Ranger.',
+            'Your resting Footman still guards C1. The Rogue can move four squares.', $choices);
     }
 
     private function passage(): array

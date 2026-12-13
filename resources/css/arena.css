@@ -651,6 +651,23 @@
     width: 100%;
     aspect-ratio: 1;
 }
+.book-picks .book-footmen {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 4px;
+    font: 800 21px/1 var(--story);
+    color: #ffe8af;
+    background: linear-gradient(#29496a, #182a45);
+}
+.book-footmen img {
+    width: 42px;
+    object-fit: contain;
+}
+.book-footmen img + img {
+    margin: 0 10px 0 -9px;
+}
 .book-preview {
     display: flex;
     gap: 18px;

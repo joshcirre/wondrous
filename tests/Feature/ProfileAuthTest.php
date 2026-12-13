@@ -64,6 +64,8 @@ class ProfileAuthTest extends TestCase
         $this->get('/profile')->assertRedirect('/login');
         $user = User::factory()->create();
         $this->actingAs($user)->get('/profile')->assertOk();
+        $this->patchJson('/profile', array_replace($this->details($user), ['avatar_character_id' => 'footman']))
+            ->assertUnprocessable()->assertJsonValidationErrors('avatar_character_id');
         $this->patch('/profile', array_replace($this->details($user), ['name' => 'Elara Rose']))->assertRedirect();
         $this->assertSame('ranger', $user->fresh()->avatar_character_id);
         $this->assertSame('Elara Rose', $user->fresh()->name);
@@ -73,11 +75,12 @@ class ProfileAuthTest extends TestCase
 
     public function test_email_change_requires_current_password_and_invalidates_old_reset_token(): void
     {
-        $user = User::factory()->create();
+        // Faker can produce a display name over the profile's 24-character limit.
+        $user = User::factory()->create(['name' => 'Rowan Ashford', 'username' => 'rowan_ashford']);
         Password::createToken($user);
         $data = array_replace($this->details($user), ['email' => 'changed@example.com']);
         $this->actingAs($user)->patchJson('/profile', $data)->assertUnprocessable()->assertJsonValidationErrors('current_password');
-        $this->patch('/profile', $data + ['current_password' => 'password'])->assertRedirect();
+        $this->patch('/profile', $data + ['current_password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('changed@example.com', $user->fresh()->email);
         $this->assertNull($user->fresh()->email_verified_at);
         $this->assertDatabaseCount('password_reset_tokens', 0);

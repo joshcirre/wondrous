@@ -28,7 +28,7 @@ These are design references. Wondrous runs its own matchmaker in Laravel. The ti
 
 Among eligible tickets the closest rating wins, then the oldest ticket. Each account can hold one ticket or one live multiplayer seat. Practice and correspondence can continue independently. Ranked unlocks after a win or five finishes past turn eight. A given pair can settle at most two ranked games in a rolling 24-hour window. Casual play remains available.
 
-The first seat is random. Each side sees three offers at a time and drafts six champions. Ranked draws from the same twelve champions at equal weights. Casual drafts honor personal preferences. Both modes conceal the other side's placements until both formations lock.
+The first seat is random. Each side sees three offers at a time. Casual includes two Footmen and four champion picks, with personal preferences applied. Ranked draws six distinct champions from the same twelve at equal weights. Friendly rematches keep the original game’s lineup rules. Both modes conceal the other side's placements until both formations lock.
 
 ## Time and scoring
 

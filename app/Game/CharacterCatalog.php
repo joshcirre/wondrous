@@ -6,6 +6,23 @@ final class CharacterCatalog
 {
     public static function all(): array
     {
+        static $pieces;
+
+        return $pieces ??= self::champions() + [
+            'footman' => [
+                'id' => 'footman', 'name' => 'Footman', 'title' => 'The front line',
+                'role' => 'Soldier', 'standard' => true, 'color' => '#739ac3',
+                'description' => 'Hold a lane or step around the enemy for a rear attack.',
+                'hp' => 80, 'mana' => 0, 'attack' => 24, 'armor' => 4, 'move' => 3, 'range' => 1,
+                'accuracy' => 100, 'block' => 24, 'skill' => null,
+                'passive' => 'Footmen attack without missing. Enemies can still block from the front or side.',
+            ],
+        ];
+    }
+
+    /** Only champions have specials, draft offers and collection cards. */
+    public static function champions(): array
+    {
         // Legal-move previews and the computer's search share this immutable catalog.
         static $catalog = null;
         if ($catalog !== null) {

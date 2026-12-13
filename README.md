@@ -1,6 +1,6 @@
 # Wondrous
 
-Six champions per side. One champion per turn. Win by taking the last red piece on an 8 × 8 fantasy chessboard.
+Six pieces per side. One piece per turn. Win by taking the last red piece on an 8 × 8 fantasy chessboard.
 
 [Play locally](http://127.0.0.1:8005) after setup. The first visit opens a real match against the computer, ready to play in the browser.
 
@@ -28,9 +28,10 @@ The first four turns introduce movement, recovery, a rear strike and magic. The 
 
 ## Guest, account and multiplayer play
 
+- **Two Footmen** join each side in new guest, practice, Casual and private games. They move up to three squares and strike an adjacent enemy. Only a block can stop a Footman's attack. Try **Hold the line** in [Tactics](http://127.0.0.1:8005/tactics) to learn how they cover each other.
 - **Guest practice** stays with the browser session. Reloading the page resumes that board while the session and cache entry last. Signing in starts a separate account session. Guest practice creates no account, permanent replay or rewards.
 - **Account play** starts at [Sign in](http://127.0.0.1:8005/login). Play a guided match or choose standard practice. Standard practice introduces formations after one finish and the full draft after two. An unfinished practice game can stay open alongside multiplayer. Practice has no timer, rating changes, crowns or card claims.
-- **Find match** pairs two people for a Casual or Ranked duel. Both players accept before the draft. Pick six champions each, deploy in secret, then take one turn at a time. Try a puzzle or play the computer during a long search. See [matchmaking and Elo](docs/MATCHMAKING.md).
+- **Find match** pairs two people for a Casual or Ranked duel. Both players accept before the draft. In Casual, each side gets two Footmen and drafts four champions. Ranked keeps six distinct champion picks. Deploy in secret and take one turn at a time. Try a puzzle or play the computer during a long search. See [matchmaking and Elo](docs/MATCHMAKING.md).
 - **Play a friend** creates a private invitation or accepts a six-character code. Choose untimed live play or correspondence with 24 hours per pick, formation or complete turn. Ranked and correspondence unlock after a win or five matches past turn eight.
 - **Replays** are private to participants in finished account games. Review actions on the illustrated board, flip perspective, change playback speed or open the detailed timeline and optional 3D view.
 - **Your warband** lets you recruit a specific specialist for 100 crowns or keep one you borrowed in a qualifying win. Preferences affect casual drafts. Both sides get identical odds and stats in Ranked.

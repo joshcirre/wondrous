@@ -4,6 +4,7 @@ namespace App\Game\Scenarios;
 
 use App\Game\CharacterCatalog;
 use App\Game\ComputerOpponent;
+use App\Game\Formation;
 use App\Game\LessonCatalog;
 
 /** The same opening for instant play and saved first matches. */
@@ -21,12 +22,12 @@ final class FirstMatch
         $state['turn_number'] = 1;
         $state['ready'] = [$hostId, ComputerOpponent::ID];
         $state['draft_picks'] = [
-            $hostId => array_column($playerSquad, 'character_id'),
-            ComputerOpponent::ID => array_column($computerSquad, 'character_id'),
+            $hostId => self::champions($playerSquad),
+            ComputerOpponent::ID => self::champions($computerSquad),
         ];
         $state['units'] = array_merge(
-            self::unitsFromSquad($playerSquad, $hostId),
-            self::unitsFromSquad($computerSquad, ComputerOpponent::ID),
+            Formation::squad($playerSquad, $hostId),
+            Formation::squad($computerSquad, ComputerOpponent::ID),
         );
         $state['active_unit_id'] = null;
         $state['moved'] = false;
@@ -40,41 +41,17 @@ final class FirstMatch
         return LessonCatalog::advance($state);
     }
 
-    /**
-     * @param  list<array{character_id: string, x: int, y: int, facing: string}>  $squad
-     * @return list<array<string, mixed>>
-     */
-    private static function unitsFromSquad(array $squad, int $ownerId): array
+    /** The two soldiers are part of the formation, never a draft pick. */
+    public static function champions(array $squad): array
     {
-        $units = [];
-        foreach ($squad as $placed) {
-            $c = CharacterCatalog::get($placed['character_id']);
-            $units[] = [
-                'id' => $ownerId.'-'.$placed['character_id'],
-                'character_id' => $placed['character_id'],
-                'owner_id' => $ownerId,
-                'x' => $placed['x'],
-                'y' => $placed['y'],
-                'hp' => $c['hp'],
-                'max_hp' => $c['hp'],
-                'mana' => $c['mana'],
-                'max_mana' => $c['mana'],
-                'facing' => $placed['facing'],
-                'recovery' => 0,
-                'cooldown' => 0,
-                'statuses' => [],
-            ];
-        }
-
-        return $units;
+        return array_values(array_intersect(array_column($squad, 'character_id'), array_keys(CharacterCatalog::champions())));
     }
 
     /** Champions the computer must never field in this scenario. */
     public const EXCLUDED = ['herald', 'pyromancer', 'frostweaver', 'arcanist', 'pikeman'];
 
     /**
-     * Host squad: the starter six standard champions (matches 1 and 2).
-     * Violet Arcanist stands where the Pikeman did, so nobody here can root.
+     * Keep all four lesson champions and flank them with two Footmen.
      * The Knight takes one step to reach the rear-facing computer Warden.
      *
      * @return list<array{character_id: string, x: int, y: int, facing: string}>
@@ -83,10 +60,10 @@ final class FirstMatch
     {
         return [
             ['character_id' => 'arcanist', 'x' => 1, 'y' => 7, 'facing' => 'north'],
-            ['character_id' => 'warden', 'x' => 2, 'y' => 7, 'facing' => 'north'],
+            ['character_id' => 'footman', 'x' => 2, 'y' => 7, 'facing' => 'north'],
             ['character_id' => 'knight', 'x' => 3, 'y' => 5, 'facing' => 'north'],
             ['character_id' => 'ranger', 'x' => 4, 'y' => 7, 'facing' => 'north'],
-            ['character_id' => 'cleric', 'x' => 5, 'y' => 7, 'facing' => 'north'],
+            ['character_id' => 'footman', 'x' => 5, 'y' => 7, 'facing' => 'north'],
             ['character_id' => 'rogue', 'x' => 6, 'y' => 6, 'facing' => 'north'],
         ];
     }
@@ -102,8 +79,8 @@ final class FirstMatch
             ['character_id' => 'ranger', 'x' => 1, 'y' => 1, 'facing' => 'south'],
             ['character_id' => 'druid', 'x' => 2, 'y' => 1, 'facing' => 'south'],
             ['character_id' => 'warden', 'x' => 3, 'y' => 3, 'facing' => 'north'],
-            ['character_id' => 'cleric', 'x' => 4, 'y' => 1, 'facing' => 'south'],
-            ['character_id' => 'rogue', 'x' => 5, 'y' => 1, 'facing' => 'south'],
+            ['character_id' => 'footman', 'x' => 4, 'y' => 1, 'facing' => 'south'],
+            ['character_id' => 'footman', 'x' => 5, 'y' => 1, 'facing' => 'south'],
             ['character_id' => 'knight', 'x' => 6, 'y' => 3, 'facing' => 'south'],
         ];
     }

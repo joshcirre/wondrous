@@ -60,12 +60,13 @@ class FirstMatchTest extends TestCase
         self::assertSame(FirstMatch::KEY, $game->state['scenario']);
         self::assertSame(1, $game->state['lesson_step']);
         self::assertEqualsCanonicalizing([$user->id, ComputerOpponent::ID], $game->state['ready']);
-        self::assertSame(array_column(FirstMatch::playerSquad(), 'character_id'), $game->state['draft_picks'][$user->id]);
-        self::assertSame(array_column(FirstMatch::computerSquad(), 'character_id'), $game->state['draft_picks'][ComputerOpponent::ID]);
+        self::assertSame(['arcanist', 'knight', 'ranger', 'rogue'], $game->state['draft_picks'][$user->id]);
+        self::assertSame(['ranger', 'druid', 'warden', 'knight'], $game->state['draft_picks'][ComputerOpponent::ID]);
 
         foreach (array_merge(FirstMatch::playerSquad(), FirstMatch::computerSquad()) as $placed) {
             $owner = in_array($placed, FirstMatch::playerSquad(), true) ? $user->id : ComputerOpponent::ID;
-            $unit = $this->unit($game, $owner, $placed['character_id']);
+            $unit = collect($game->state['units'])->where('owner_id', $owner)->where('x', $placed['x'])->where('y', $placed['y'])->sole();
+            self::assertSame($placed['character_id'], $unit['character_id']);
             self::assertSame($placed['x'], $unit['x']);
             self::assertSame($placed['y'], $unit['y']);
             self::assertSame($placed['facing'], $unit['facing']);
@@ -214,7 +215,7 @@ class FirstMatchTest extends TestCase
     {
         $ids = array_column(FirstMatch::playerSquad(), 'character_id');
         self::assertSame(
-            ['arcanist', 'warden', 'knight', 'ranger', 'cleric', 'rogue'],
+            ['arcanist', 'footman', 'knight', 'ranger', 'footman', 'rogue'],
             $ids,
         );
         self::assertSame(['x' => 1, 'y' => 7, 'facing' => 'north'], array_intersect_key(
@@ -287,9 +288,9 @@ class FirstMatchTest extends TestCase
     {
         $user = User::factory()->create();
         $game = $this->firstMatch($user);
-        $cleric = $this->unit($game, $user->id, 'cleric');
-        $warden = $this->unit($game, $user->id, 'warden');
-        $payload = ['unit_id' => $cleric['id'], 'target_id' => $warden['id']];
+        $ranger = $this->unit($game, $user->id, 'ranger');
+        $warden = $this->unit($game, ComputerOpponent::ID, 'warden');
+        $payload = ['unit_id' => $ranger['id'], 'target_id' => $warden['id']];
 
         for ($ownTurn = 1; $ownTurn <= 3; $ownTurn++) {
             $view = $this->actingAs($user)->getJson('/games/'.$game->code.'/state')->assertOk()->json('game');
@@ -323,13 +324,14 @@ class FirstMatchTest extends TestCase
         $game = Game::where('code', $code)->firstOrFail();
         self::assertNull($game->state['scenario'] ?? null);
         self::assertSame(1, $game->state['turn_number']);
-        $cleric = $this->unit($game, $user->id, 'cleric');
-        $warden = $this->unit($game, $user->id, 'warden');
+        $ranger = $this->unit($game, $user->id, 'ranger');
+        $footman = $this->unit($game, ComputerOpponent::ID, 'footman');
+        $this->act($game, $user, 'move', ['unit_id' => $ranger['id'], 'x' => 4, 'y' => 4]);
         $this->actingAs($user)->postJson('/games/'.$game->code.'/actions', [
             'type' => 'skill',
             'version' => $game->version,
-            'unit_id' => $cleric['id'],
-            'target_id' => $warden['id'],
+            'unit_id' => $ranger['id'],
+            'target_id' => $footman['id'],
         ])->assertOk();
     }
 

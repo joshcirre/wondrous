@@ -9,6 +9,7 @@ use App\Game\Chronicle;
 use App\Game\ComputerOpponent;
 use App\Game\DecidingMoment;
 use App\Game\Elo;
+use App\Game\Formation;
 use App\Game\GameEngine;
 use App\Game\LessonCatalog;
 use App\Game\MatchCredit;
@@ -93,6 +94,8 @@ class MatchService
     public function paired(User $first, User $second, string $pool, ?Game $original): Game
     {
         $ranked = $pool === 'ranked';
+        // A friendly rematch keeps the original draft, even for a former ranked game.
+        $footmen = $original ? Formation::hasFootmen($original->state) : ! $ranked;
         $game = Game::create([
             'id' => (string) Str::ulid(), 'code' => strtoupper(Str::random(6)),
             'name' => match ($pool) {
@@ -101,7 +104,7 @@ class MatchService
             'mode' => 'multiplayer', 'ranked' => $ranked, 'time_control' => 'live',
             'reduced_board' => $original?->reduced_board ?? false,
             'host_id' => $first->id, 'guest_id' => $second->id, 'phase' => 'lobby',
-            'state' => $this->engine->create($first->id, $first->name, $ranked ? [] : ($first->loadout ?? [])),
+            'state' => $this->engine->create($first->id, $first->name, $ranked ? [] : ($first->loadout ?? []), $footmen),
         ]);
         $state = $game->state;
         $state['mode'] = 'multiplayer';
@@ -134,6 +137,9 @@ class MatchService
     private function repeatOffer(array &$state, int $player): void
     {
         $picks = $state['draft_picks'][$player];
+        if (count($picks) === Formation::picks($state)) {
+            return;
+        }
         $query = DB::table('game_records')->where('game_id', $state['rematch_of'])->orderBy('version');
         $frame = $picks
             ? $query->where('action', 'draft')->where('actor_id', $player)->offset(count($picks) - 1)->value('state')
@@ -347,7 +353,7 @@ class MatchService
         if ($progress['unlocks']['draft']) {
             return;
         }
-        foreach (array_column(FirstMatch::playerSquad(), 'character_id') as $characterId) {
+        foreach (FirstMatch::champions(FirstMatch::playerSquad()) as $characterId) {
             $state = $this->engine->apply($game->state, $user->id, 'draft', ['character_id' => $characterId]);
             $this->record($game, $user->id, 'draft', ['character_id' => $characterId], $state);
             $this->advanceComputer($game);

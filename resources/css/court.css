@@ -673,6 +673,9 @@
     gap: 2.45cqw;
     padding: 4.9cqw 5cqw 4.9cqw 9cqw;
 }
+.resources .gauge:only-child {
+    grid-column: 1 / -1;
+}
 .gauge {
     position: relative;
     height: 5.3cqw;
@@ -2163,6 +2166,15 @@
     border-color: #754454;
     color: #cbacb8;
     background: #2d1d30;
+}
+.lineup .soldier-slot {
+    box-shadow: inset 0 -2px #dfb264;
+    padding: 2px;
+}
+.team-ready {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: #fff1c8;
 }
 .picks {
     grid-column: 1/-1;

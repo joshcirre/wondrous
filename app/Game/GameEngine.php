@@ -13,14 +13,14 @@ final class GameEngine
         $this->random = $random ?? random_int(...);
     }
 
-    public function create(int $hostId, string $hostName, array $loadout = []): array
+    public function create(int $hostId, string $hostName, array $loadout = [], bool $footmen = true): array
     {
         $loadout = array_values($loadout);
 
         return [
             // Freeze the rule at creation so a release never changes an unfinished duel.
             'guard' => ['step' => 5, 'cap' => 10],
-            'rules' => ['rear_hits' => true, 'ally_pass' => true],
+            'rules' => ['rear_hits' => true, 'ally_pass' => true, 'footmen' => $footmen],
             'phase' => 'lobby', 'players' => [['id' => $hostId, 'name' => $hostName]], 'host_id' => $hostId,
             'turn_player_id' => null, 'turn_number' => 0, 'draft_picks' => [$hostId => []], 'offers' => [$hostId => []],
             'pool' => [$hostId => $this->pool($loadout)], 'loadouts' => [$hostId => $loadout], 'units' => [], 'ready' => [],
@@ -51,7 +51,9 @@ final class GameEngine
             foreach ($s['players'] as $p) {
                 $s['offers'][$p['id']] = $this->offers($s, $p['id']);
             }
-            $this->log($s, $payload['name'].' joined. Draft six characters each.');
+            $this->log($s, $payload['name'].' joined. '.(Formation::hasFootmen($s)
+                ? 'Each side starts with two Footmen. Pick four champions.'
+                : 'Draft six champions each.'));
 
             return $s;
         }
@@ -70,28 +72,23 @@ final class GameEngine
             $this->require($s['phase'] === 'draft', 'Drafting is not available.');
             $this->turn($s, $actorId);
             $id = $payload['character_id'] ?? null;
-            $this->require(is_string($id) && in_array($id, $s['offers'][$actorId], true), 'Choose a character from your current offers.');
-            $this->require(! in_array($id, $s['draft_picks'][$actorId], true) && count($s['draft_picks'][$actorId]) < 6, 'This character was already drafted.');
+            $limit = Formation::picks($s);
+            $this->require(is_string($id) && isset(CharacterCatalog::champions()[$id]) && in_array($id, $s['offers'][$actorId], true), 'Choose a character from your current offers.');
+            $this->require(! in_array($id, $s['draft_picks'][$actorId], true) && count($s['draft_picks'][$actorId]) < $limit, 'This character was already drafted.');
             $s['draft_picks'][$actorId][] = $id;
             if (! CharacterCatalog::get($id)['standard'] && ! in_array($id, $s['loadouts'][$actorId], true)) {
                 $s['reward_candidates'][$actorId][] = $id;
             }
-            $s['offers'][$actorId] = $this->offers($s, $actorId);
+            $s['offers'][$actorId] = count($s['draft_picks'][$actorId]) < $limit ? $this->offers($s, $actorId) : [];
             $this->log($s, Chronicle::fill(Chronicle::DRAFTED, [
                 'name' => Chronicle::playerName($s, $actorId),
                 'champion' => CharacterCatalog::get($id)['name'],
             ]));
             $s['turn_player_id'] = $this->opponent($s, $actorId);
-            if (count($s['draft_picks'][$s['host_id']]) === 6 && count($s['draft_picks'][$actorId]) === 6 && array_sum(array_map('count', $s['draft_picks'])) === 12) {
+            if (array_all($s['draft_picks'], fn ($picks) => count($picks) === $limit)) {
                 $s['phase'] = 'deployment';
                 $s['turn_player_id'] = null;
-                foreach ($s['players'] as $p) {
-                    foreach ($s['draft_picks'][$p['id']] as $n => $cid) {
-                        $c = CharacterCatalog::get($cid);
-                        $host = $p['id'] === $s['host_id'];
-                        $s['units'][] = ['id' => $p['id'].'-'.$cid, 'character_id' => $cid, 'owner_id' => $p['id'], 'x' => $n + 1, 'y' => $host ? 7 : 0, 'hp' => $c['hp'], 'max_hp' => $c['hp'], 'mana' => $c['mana'], 'max_mana' => $c['mana'], 'facing' => $host ? 'north' : 'south', 'recovery' => 0, 'cooldown' => 0, 'statuses' => []];
-                    }
-                }
+                $s['units'] = Formation::deploy($s);
             }
 
             return $s;
@@ -135,7 +132,7 @@ final class GameEngine
             // Commit the guard and the handoff in the same version. A bad
             // direction or a stale selection must leave the turn untouched.
             if (array_key_exists('facing', $payload)) {
-                $this->require($s['active_unit_id'] !== null && ($payload['unit_id'] ?? null) === $s['active_unit_id'], 'Only the active champion can turn before handing over.');
+                $this->require($s['active_unit_id'] !== null && ($payload['unit_id'] ?? null) === $s['active_unit_id'], 'Only the active piece can turn before handing over.');
                 $s = $this->apply($s, $actorId, 'face', $payload);
             }
             $this->endTurn($s, $actorId);
@@ -189,6 +186,7 @@ final class GameEngine
             $this->emit($s, 'move', ['unit_id' => $u['id'], 'owner_id' => $u['owner_id'], 'from' => $from, 'to' => [$x, $y], 'path' => $path, 'facing' => $s['units'][$i]['facing']]);
         } else {
             $skill = $type === 'skill';
+            $this->require(! $skill || $c['skill'] !== null, 'Footmen have no special.');
             $this->require(! $s['acted'] || ($skill && self::missed($s)), 'You already attacked or cast this turn.');
             $targetType = $skill ? $c['skill']['target'] : 'enemy';
             $j = $this->unit($s, $targetType === 'self' ? $u['id'] : ($payload['target_id'] ?? null));
@@ -650,7 +648,7 @@ final class GameEngine
             'spent_reason' => $spent ? $this->spentReason($s, $unit) : null,
             'moves' => [],
             'attack' => [],
-            'skill' => ['usable' => false, 'reason' => $activation, 'cost' => $catalog['skill']['cost'], 'targets' => []],
+            'skill' => ['usable' => false, 'reason' => $activation, 'cost' => $catalog['skill']['cost'] ?? 0, 'targets' => []],
             'facing' => [],
         ];
         if ($activation !== null) {
@@ -670,6 +668,11 @@ final class GameEngine
                 continue;
             }
             $entry['attack'][] = $this->attackPreview($s, $unit, $target);
+        }
+        if ($catalog['skill'] === null) {
+            $entry['skill']['reason'] = 'Footmen have no special.';
+
+            return $entry;
         }
         $skillReason = null;
         foreach ($this->skillCandidates($s, $unit, $catalog['skill']['target']) as $target) {
@@ -886,10 +889,10 @@ final class GameEngine
     {
         $this->require(count($loadout) <= 4 && count(array_unique($loadout, SORT_REGULAR)) === count($loadout), 'Choose up to four distinct specialist cards.');
         foreach ($loadout as $id) {
-            $this->require(is_string($id) && isset(CharacterCatalog::all()[$id]) && ! CharacterCatalog::get($id)['standard'], 'Loadout must contain specialist cards.');
+            $this->require(is_string($id) && isset(CharacterCatalog::champions()[$id]) && ! CharacterCatalog::get($id)['standard'], 'Loadout must contain specialist cards.');
         }
 
-        return array_values(array_unique(array_merge($loadout, array_keys(CharacterCatalog::all()))));
+        return array_values(array_unique(array_merge($loadout, array_keys(CharacterCatalog::champions()))));
     }
 
     private function offers(array $s, int $id): array

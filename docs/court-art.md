@@ -1,6 +1,6 @@
 # Wondrous court art
 
-The game draws from 82 WebP files in [the court asset directory](../public/images/court). The board and scenery are separate illustrations. The grid, labels, health bars, buttons, focus rings, damage numbers and effects come from the game at runtime. Team colors survive a change of perspective. The player always controls the blue bases.
+The game draws from 88 WebP files in [the court asset directory](../public/images/court). The board and scenery are separate illustrations. The grid, labels, health bars, buttons, focus rings, damage numbers and effects come from the game at runtime. Team colors survive a change of perspective. The player always controls the blue bases.
 
 ## Source sheets and export
 
@@ -358,3 +358,30 @@ Hollow Revenant. Tiny imposing spirit knight in heavy gunmetal plate with spiky 
 ```
 
 </details>
+
+## Footman
+
+The built-in OpenAI ImageGen tool produced two source sheets for this piece. The first used the two Wondrous Dawn Knight pose strips as style and orientation references. The second used the new Footman atlas and the Dawn Knight portrait. Both teams share the same silhouette and each has its own colors.
+
+| Use | Player | Opponent |
+| --- | --- | --- |
+| Directional poses | [poses/footman.webp](../public/images/court/poses/footman.webp) | [poses/red-footman.webp](../public/images/court/poses/red-footman.webp) |
+| Lineups and guide | [pieces/footman.webp](../public/images/court/pieces/footman.webp) | [pieces/red-footman.webp](../public/images/court/pieces/red-footman.webp) |
+| Portraits | [heroes/footman.webp](../public/images/court/heroes/footman.webp) | [heroes/red-footman.webp](../public/images/court/heroes/red-footman.webp) |
+
+The 1774 × 887 source atlas has blue above red. Its columns already run north, east, south and west. Export each team as four 240 × 240 cells in a single 960 × 240 strip with transparent gutters. Use the south pose for the 240 × 260 lineup cutout. The transparent WebP files use `cwebp -alpha_q 65`. Verify all four silhouettes in the browser after decoding. Split the 1086 × 1448 portrait sheet horizontally and export both portraits at 622 × 412.
+
+### Footman pose prompt
+
+```text
+Use case: style-transfer. Edit these two original Wondrous game sprite strips into one new transparent 2D atlas for a DIFFERENT character called Footman. The two references show the elite knight. Match the bold cel-shaded Flash-game fantasy style, chibi proportions, thick inky dark outlines, crisp highlights, and EXACT facing directions. Please redesign the figure as a humble infantry pawn, recognizable instantly as a simpler, shorter, lighter class.
+Make a landscape 2:1 atlas of exactly 8 isolated full-body miniatures, FOUR equal square cells across, TWO rows. Top row cobalt BLUE team, bottom row identical RED team. No grid, no labels, real transparent background. All poses centered and scaled consistently, transparent padding around all sides, separate. Each row is a turnaround of the SAME one Footman. From LEFT to RIGHT in EACH row: 1. TRUE REAR view (back of head and back of tunic, no eyes at all, facing directly away), 2. right-facing side profile looking to screen RIGHT, 3. full front facing directly toward the viewer, 4. left-facing side profile looking to screen LEFT. Rotate the entire body, both feet, gear, head.
+Character design: oversized plain round silvery steel kettle helmet with a broad downturned brim, bright dome, little brass rivet at crown, no plume and no wings or horns. Two warm honey yellow glowing eyes in deep shadow just below the brim, no other face. Big bright team-colored scarf, team-colored cloth tabard with a cream hem over brown leather belt, gloves and short stout leather boots. Small circular oak buckler with a brass rim and a single big bold cream chevron on a team-colored face. Compact little straight silver short sword. Relaxed confident parade rest. Highly readable at 45px, like a tiny painted chess pawn. Blue scarf, blue shield face and blue tabard in top row become scarlet in bottom row. Minimal details, no extra ornamentation, no cape, no star motif. Strong dark silhouette, polished metal highlights, light from upper left. No floor, bases, scene, background, glow, shadows, outlines around cells, text, grid lines, labels, or cropping. Clear gutters between sprites.
+```
+
+### Footman portrait prompt
+
+```text
+Use case: stylized-concept. Turn image 1, the original Wondrous Footman model sheet, into a pair of illustrated character portraits. Image 2 shows the exact painterly style and composition of another character, use as style reference ONLY. Do not give the Footman the Knight's wings, armor, stars or plume. Create ONE VERTICAL canvas in 3:4 ratio, TWO full-bleed wide 3:2 illustrations STACKED VERTICALLY, one on top and the other below. Each illustration goes from left edge to right edge with NO margins, frames, separators or lettering. Exactly the same pose twice with matching team palettes. Top image is blue Footman portrait and bottom image is red Footman portrait.
+Close portrait of a single adorable chibi medieval guard in an alert, determined, ready pose. Shoulders and head heroically framed, giant plain silver domed kettle helmet with flared brim and tiny gold button on top, completely black face in shadow with only two radiant yellow oval eyes below the brim. Wide vivid BLUE scarf in the top image, RED scarf in lower image. Small round brass-trimmed buckler with a single cream chevron and solid blue field in the top portrait, scarlet field in the lower one, peeking into lower left of each composition. His helmet fills the upper central area, eye-line at each frame's middle, just above the scarf, subject looking slightly to the right. A bright glint on the rim of his helmet. Cheerful blue sky, a distant castle tower wall with a fluttering team banner and radiant golden green leaves in late summer, warm sunlight. Expressive hand-inked lines, dramatic cel-shading, iconic proportions, the same crisp bold dark contours, light catching on gleaming metal, lavish highlights and warm rim lighting as the provided premium Flash style RPG art. Each portrait is full frame, subject clear and unmistakable at 90px wide. No text, no watermark, no border, no divider, no other characters.
+```

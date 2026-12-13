@@ -3,6 +3,7 @@
 namespace Tests\Fixtures;
 
 use App\Game\ComputerOpponent;
+use App\Game\Formation;
 use App\Game\GameEngine;
 use App\Game\Scenarios\FirstMatch;
 use App\Models\Game;
@@ -20,11 +21,11 @@ final class TacticalLoss
         $opened['mode'] = 'practice';
         $joined = $engine->apply($opened, $enemy, 'join', ['id' => $enemy, 'name' => 'Red']);
         $state = FirstMatch::begin($joined);
-        $units = array_column($state['units'], null, 'id');
         $state['units'] = [
-            array_replace($units[$player.'-warden'], ['x' => 3, 'y' => 3, 'hp' => 20]),
-            array_replace($units[$enemy.'-knight'], ['x' => 4, 'y' => 3, 'facing' => 'west']),
+            ...Formation::squad([['character_id' => 'warden', 'x' => 3, 'y' => 3, 'facing' => 'north']], $player),
+            ...Formation::squad([['character_id' => 'knight', 'x' => 4, 'y' => 3, 'facing' => 'west']], $enemy),
         ];
+        $state['units'][0]['hp'] = 20;
         $frames = [['scenario', $state]];
         $state = $engine->apply($state, $player, 'attack', ['unit_id' => $player.'-warden', 'target_id' => $enemy.'-knight']);
         $frames[] = ['attack', $state];

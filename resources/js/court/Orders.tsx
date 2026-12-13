@@ -13,6 +13,7 @@ import { portrait, Emblem, Gilt, type EmblemName } from "./Art";
 import { commandOptions, hint, recap, type Intent, type Square, type Turn } from "./turn";
 
 export const roles: Record<string, string> = {
+    footman: "Melee · Can only be blocked",
     knight: "Fighter · Stuns with a shield",
     ranger: "Archer · Shoots over pieces",
     warden: "Tank · Shields nearby allies",
@@ -32,6 +33,7 @@ export function Resources({ unit }: { unit: Unit }) {
         <div className="resources">
             {(["hp", "mana"] as const).map((type) => {
                 const max = type === "hp" ? unit.max_hp : unit.max_mana;
+                if (!max) return null;
                 return (
                     <div
                         key={type}
@@ -116,7 +118,7 @@ export default function Orders({
         );
     const summary = placement
         ? "Your formation stays hidden until both teams lock in."
-        : (recap(game, catalog, viewer) ?? "Defeat all six red champions to win.");
+        : (recap(game, catalog, viewer) ?? "Defeat all six red pieces to win.");
     return (
         <aside className="orders" aria-label="Turn controls">
             {children ?? (

@@ -100,7 +100,7 @@ class MatchFlowTest extends TestCase
         $this->actingAs($host)->postJson('/games/'.$game->code.'/actions', ['type' => 'draft', 'version' => $stale, 'character_id' => $game->state['offers'][$host->id][0]])->assertConflict();
         $state = $this->actingAs($guest)->getJson('/games/'.$game->code.'/state')->assertOk()->json('game.state');
         self::assertArrayNotHasKey($host->id, $state['offers']);
-        for ($i = 0; $i < 12; $i++) {
+        for ($i = 0; $i < 8; $i++) {
             $player = $game->state['turn_player_id'] === $host->id ? $host : $guest;
             $this->act($game, $player, 'draft', ['character_id' => $game->state['offers'][$player->id][0]]);
         }

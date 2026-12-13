@@ -37,6 +37,36 @@ class ComputerOpponentTest extends TestCase
         self::assertSame(-1, $next['winner_id']);
     }
 
+    public function test_computer_walks_a_footman_around_a_warden_for_a_certain_rear_attack(): void
+    {
+        $state = $this->board([$this->unit('footman', -1, 2, 3), $this->unit('warden', 1, 3, 3)]);
+        $bot = new ComputerOpponent;
+        $move = $bot->choose($state);
+        self::assertSame('move', $move['type']);
+        self::assertSame([3, 4], [$move['payload']['x'], $move['payload']['y']]);
+        $engine = new GameEngine(fn () => throw new \LogicException('Rear attacks skip rolls.'));
+        $state = $engine->apply($state, -1, 'move', $move['payload']);
+        $strike = $bot->choose($state);
+        self::assertSame('attack', $strike['type']);
+        $result = $engine->apply($state, -1, 'attack', $strike['payload']);
+        self::assertSame('rear', $result['last_action']['side']);
+    }
+
+    public function test_computer_breaks_a_pair_of_healers_without_changing_an_old_game(): void
+    {
+        $ranger = $this->unit('ranger', -1, 3, 3);
+        $ranger['statuses']['root'] = 1;
+        $state = $this->board([
+            $ranger, $this->unit('knight', 1, 3, 4),
+            $this->unit('cleric', 1, 4, 3), $this->unit('druid', 1, 2, 3),
+        ]);
+        $bot = new ComputerOpponent;
+        $choice = $bot->choose($state);
+        self::assertContains($choice['payload']['target_id'], ['1-cleric', '1-druid']);
+        unset($state['rules']['footmen']);
+        self::assertSame('1-knight', $bot->choose($state)['payload']['target_id']);
+    }
+
     public function test_computer_heals_a_wounded_ally_and_passes_when_all_units_are_stunned(): void
     {
         $wounded = $this->unit('warden', -1, 2, 1);
@@ -83,20 +113,8 @@ class ComputerOpponentTest extends TestCase
     {
         $engine = new GameEngine(fn ($min, $max) => $max === 100 ? 1 : $min);
         $state = $engine->apply($engine->create(1, 'Human'), -1, 'join', ['id' => -1, 'name' => 'Computer']);
-        $units = [];
-        foreach (FirstMatch::playerSquad() as $placed) {
-            $units[] = $this->placed($placed, 1);
-        }
-        foreach (FirstMatch::computerSquad() as $placed) {
-            $units[] = $this->placed($placed, -1);
-        }
-        $state = array_replace($state, [
-            'phase' => 'battle',
-            'turn_player_id' => -1,
-            'turn_number' => 2,
-            'scenario' => FirstMatch::KEY,
-            'units' => $units,
-        ]);
+        $state = FirstMatch::begin($state);
+        $state = $engine->apply($state, 1, 'end_turn');
         $computer = new ComputerOpponent;
         $move = $computer->choose($state);
         self::assertSame('move', $move['type']);
@@ -136,10 +154,5 @@ class ComputerOpponentTest extends TestCase
         $fallback = $computer->choose($blocked);
         self::assertNotSame(['type' => 'move', 'payload' => ['unit_id' => '-1-warden', 'x' => 4, 'y' => 3]], $fallback);
         $engine->apply($blocked, -1, $fallback['type'], $fallback['payload']);
-    }
-
-    private function placed(array $placed, int $owner): array
-    {
-        return array_replace($this->unit($placed['character_id'], $owner, $placed['x'], $placed['y']), ['facing' => $placed['facing']]);
     }
 }

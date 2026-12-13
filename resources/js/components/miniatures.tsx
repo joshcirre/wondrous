@@ -160,6 +160,8 @@ export default function Miniature({ id, color, enemy }: P) {
         revenant: "#3c4650",
     };
     const cloth = palette[id] || color;
+    const soldier = id === "footman";
+    const eyes = soldier ? "#ffe29c" : id === "revenant" ? "#7bffd3" : dark;
     const hood = ["ranger", "rogue", "druid", "revenant"].includes(id);
     return (
         <group rotation={[0, enemy ? Math.PI : 0, 0]}>
@@ -175,7 +177,7 @@ export default function Miniature({ id, color, enemy }: P) {
                     emissiveIntensity={0.3}
                 />
             </mesh>
-            <group ref={body}>
+            <group ref={body} scale={soldier ? 0.93 : 1}>
                 <Part
                     p={[-0.09, 0.21, 0]}
                     s={[0.12, 0.25, 0.16]}
@@ -191,7 +193,7 @@ export default function Miniature({ id, color, enemy }: P) {
                 <Part
                     p={[0, 0.53, 0]}
                     s={[0.3, 0.28, 0.19]}
-                    color={magic || hood || id === "herald" ? cloth : steel}
+                    color={magic || hood || soldier || id === "herald" ? cloth : steel}
                 />
                 <Part
                     p={[0, 0.43, -0.105]}
@@ -219,7 +221,7 @@ export default function Miniature({ id, color, enemy }: P) {
                 <Orb
                     p={[0, 0.76, -0.015]}
                     size={0.145}
-                    color={id === "revenant" ? "#b6c2bd" : skin}
+                    color={soldier ? dark : id === "revenant" ? "#b6c2bd" : skin}
                 />
                 {hood ? (
                     <mesh position={[0, 0.8, 0.025]} castShadow>
@@ -263,22 +265,38 @@ export default function Miniature({ id, color, enemy }: P) {
                                 roughness={0.4}
                             />
                         </mesh>
-                        <Part
-                            p={[0, 0.76, -0.143]}
-                            s={[0.035, 0.16, 0.035]}
-                            color={gold}
-                        />
+                        {soldier ? (
+                            <>
+                                <mesh position={[0, 0.84, 0]} castShadow>
+                                    <cylinderGeometry args={[0.145, 0.23, 0.062, 16]} />
+                                    <meshStandardMaterial color={steel} metalness={0.55} roughness={0.4} />
+                                </mesh>
+                                <Orb p={[0, 0.967, 0]} size={0.024} color={gold} />
+                                <mesh position={[0, 0.68, 0]} castShadow>
+                                    <cylinderGeometry args={[0.17, 0.18, 0.08, 16]} />
+                                    <meshStandardMaterial color={cloth} />
+                                </mesh>
+                                <Shield color={cloth} />
+                                <Sword />
+                            </>
+                        ) : (
+                            <Part
+                                p={[0, 0.76, -0.143]}
+                                s={[0.035, 0.16, 0.035]}
+                                color={gold}
+                            />
+                        )}
                     </>
                 )}
                 <Part
                     p={[-0.053, 0.775, -0.137]}
                     s={[0.034, 0.017, 0.018]}
-                    color={id === "revenant" ? "#7bffd3" : dark}
+                    color={eyes}
                 />
                 <Part
                     p={[0.053, 0.775, -0.137]}
                     s={[0.034, 0.017, 0.018]}
-                    color={id === "revenant" ? "#7bffd3" : dark}
+                    color={eyes}
                 />
                 {id === "warden" && (
                     <>

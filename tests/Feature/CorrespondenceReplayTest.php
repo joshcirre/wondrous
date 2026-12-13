@@ -44,7 +44,7 @@ class CorrespondenceReplayTest extends TestCase
     {
         $game = $this->createMatch($host);
         $this->act($game, $guest, 'join');
-        for ($i = 0; $i < 12; $i++) {
+        for ($i = 0; $i < 8; $i++) {
             $actor = $game->state['turn_player_id'] === $host->id ? $host : $guest;
             $this->act($game, $actor, 'draft', ['character_id' => $game->state['offers'][$actor->id][0]]);
         }
@@ -91,7 +91,7 @@ class CorrespondenceReplayTest extends TestCase
         $this->travel(3)->hours();
         $this->act($game, $host, 'draft', ['character_id' => $game->state['offers'][$host->id][0]]);
         self::assertSame(now()->addDay()->toISOString(), $game->turn_due_at->toISOString());
-        for ($i = 1; $i < 12; $i++) {
+        for ($i = 1; $i < 8; $i++) {
             $actor = $game->state['turn_player_id'] === $host->id ? $host : $guest;
             $this->act($game, $actor, 'draft', ['character_id' => $game->state['offers'][$actor->id][0]]);
         }
@@ -99,7 +99,7 @@ class CorrespondenceReplayTest extends TestCase
         $this->act($game, $guest, 'ready');
         $due = $game->turn_due_at->toISOString();
         $this->travel(2)->hours();
-        $this->act($game, $host, 'move', ['unit_id' => $host->id.'-ranger', 'x' => 2, 'y' => 4]);
+        $this->act($game, $host, 'move', ['unit_id' => $host->id.'-ranger', 'x' => 3, 'y' => 4]);
         self::assertSame($due, $game->turn_due_at->toISOString());
         $this->act($game, $host, 'attack', ['unit_id' => $host->id.'-ranger', 'target_id' => $guest->id.'-ranger']);
         self::assertSame($due, $game->turn_due_at->toISOString());
@@ -196,7 +196,7 @@ class CorrespondenceReplayTest extends TestCase
         $guest = User::factory()->create();
         $game = $this->battle($host, $guest);
         $this->actingAs($host)->getJson('/games/'.$game->code.'/replay-data')->assertUnprocessable();
-        $this->act($game, $host, 'move', ['unit_id' => $host->id.'-ranger', 'x' => 2, 'y' => 4]);
+        $this->act($game, $host, 'move', ['unit_id' => $host->id.'-ranger', 'x' => 3, 'y' => 4]);
         $this->act($game, $host, 'attack', ['unit_id' => $host->id.'-ranger', 'target_id' => $guest->id.'-ranger']);
         $this->act($game, $guest, 'resign');
         $data = $this->actingAs($host)->getJson('/games/'.$game->code.'/replay-data')->assertOk()->json();

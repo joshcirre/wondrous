@@ -6,6 +6,7 @@ import type { Game, Catalog } from "../types";
 import type { Command } from "./useMatch";
 import { roles } from "./Orders";
 import { art, Emblem, Gilt } from "./Art";
+import { lineup } from "./formation";
 import { useQueue } from "./Queue";
 import Deadline from "../components/Deadline";
 
@@ -69,7 +70,11 @@ export default function Prepare({
                     </>
                 ) : (
                     <>
-                        <p>Take turns choosing six champions, then arrange your formation.</p>
+                        <p>
+                            {state.rules?.footmen
+                                ? "You each get two Footmen. Take turns picking four champions."
+                                : "Take turns choosing six champions, then arrange your formation."}
+                        </p>
                         <button
                             type="button"
                             className="game-button go"
@@ -85,26 +90,27 @@ export default function Prepare({
         );
 
     const foe = state.players.find((p) => p.id !== viewer)!;
-    const own = state.draft_picks[viewer];
-    const opposing = state.draft_picks[foe.id];
+    const own = lineup(state, viewer);
+    const opposing = lineup(state, foe.id);
+    const complete = own.picks.length === own.limit;
     const choosing = state.turn_player_id === viewer;
     const offers = state.offers[viewer] ?? [];
     const chosen = offers.includes(pick) && catalog[pick];
     const practice = game.mode === "practice";
-    function lineup(ids: string[], enemy: boolean) {
+    function row({ pieces, fixed }: ReturnType<typeof lineup>, enemy: boolean) {
         return (
-            <div className="lineup">
+            <div className="lineup" role="group" aria-label={enemy ? "Their pieces" : "Your pieces"}>
                 <Emblem name={enemy ? "red" : "blue"} />
                 {Array.from({ length: 6 }, (_, i) => (
-                    <div key={i}>
-                        {ids[i] ? (
+                    <div key={i} className={i < fixed ? "soldier-slot" : undefined}>
+                        {pieces[i] ? (
                             <img
-                                src={art + "pieces/" + (enemy ? "red-" : "") + ids[i] + ".webp"}
-                                alt={catalog[ids[i]].name}
-                                title={catalog[ids[i]].name}
+                                src={art + "pieces/" + (enemy ? "red-" : "") + pieces[i] + ".webp"}
+                                alt={catalog[pieces[i]].name}
+                                title={catalog[pieces[i]].name}
                             />
                         ) : (
-                            <span>{i + 1}</span>
+                            <span>{i + 1 - fixed}</span>
                         )}
                     </div>
                 ))}
@@ -116,9 +122,12 @@ export default function Prepare({
             <div className="prepare-intro" role="status">
                 <h1>{choosing ? "Pick a champion" : foe.name + " is picking"}</h1>
                 <p>
-                    {choosing
-                        ? "Pick " + Math.min(own.length + 1, 6) + " of 6"
-                        : "Plan your next pick."}
+                    {complete
+                        ? "Your team is ready."
+                        : choosing
+                          ? "Pick " + (own.picks.length + 1) + " of " + own.limit
+                          : "Plan your next pick."}
+                    {!!own.fixed && !complete && " · Two Footmen included"}
                 </p>
                 <Deadline
                     due={game.turn_due_at}
@@ -129,53 +138,59 @@ export default function Prepare({
                 />
             </div>
             <div className="lineups">
-                {lineup(own, false)}
-                {lineup(opposing, true)}
+                {row(own, false)}
+                {row(opposing, true)}
             </div>
-            <div className={"picks" + (practice ? " wide-picks" : "")}>
-                {offers.map((id) => (
-                    <button
-                        key={id}
-                        type="button"
-                        aria-pressed={id === pick}
-                        disabled={locked}
-                        onClick={() => setPick(id)}
-                    >
-                        <img alt="" src={art + "heroes/" + id + ".webp"} />
-                        <strong>{catalog[id].name}</strong>
-                        <small>{catalog[id].role}</small>
-                    </button>
-                ))}
-            </div>
-            <div className="pick-foot">
-                {chosen ? (
-                    <div>
-                        <h3>{roles[chosen.id]}</h3>
-                        <p>
-                            <b>{chosen.skill.name}</b> · {chosen.skill.description}
-                        </p>
-                        <p>
-                            {chosen.hp} HP · Move {chosen.move} · Range {chosen.range} · Attack{" "}
-                            {chosen.attack}
-                        </p>
+            {complete ? (
+                <p className="team-ready">Arrange your pieces after their last pick.</p>
+            ) : (
+                <>
+                    <div className={"picks" + (practice ? " wide-picks" : "")}>
+                        {offers.map((id) => (
+                            <button
+                                key={id}
+                                type="button"
+                                aria-pressed={id === pick}
+                                disabled={locked}
+                                onClick={() => setPick(id)}
+                            >
+                                <img alt="" src={art + "heroes/" + id + ".webp"} />
+                                <strong>{catalog[id].name}</strong>
+                                <small>{catalog[id].role}</small>
+                            </button>
+                        ))}
                     </div>
-                ) : (
-                    <p>Select a portrait to see what the champion does.</p>
-                )}
-                <button
-                    type="button"
-                    className="game-button go"
-                    disabled={!choosing || !chosen || locked}
-                    onClick={() =>
-                        void command("draft", { character_id: pick }).then((ok) => {
-                            if (ok) setPick("");
-                        })
-                    }
-                >
-                    {!choosing ? "Their pick" : chosen ? "Pick " + chosen.name : "Choose a champion"}
-                    <ArrowRightIcon />
-                </button>
-            </div>
+                    <div className="pick-foot">
+                        {chosen && chosen.skill ? (
+                            <div>
+                                <h3>{roles[chosen.id]}</h3>
+                                <p>
+                                    <b>{chosen.skill.name}</b> · {chosen.skill.description}
+                                </p>
+                                <p>
+                                    {chosen.hp} HP · Move {chosen.move} · Range {chosen.range} · Attack{" "}
+                                    {chosen.attack}
+                                </p>
+                            </div>
+                        ) : (
+                            <p>Select a portrait to see what the champion does.</p>
+                        )}
+                        <button
+                            type="button"
+                            className="game-button go"
+                            disabled={!choosing || !chosen || locked}
+                            onClick={() =>
+                                void command("draft", { character_id: pick }).then((ok) => {
+                                    if (ok) setPick("");
+                                })
+                            }
+                        >
+                            {!choosing ? "Their pick" : chosen ? "Pick " + chosen.name : "Choose a champion"}
+                            <ArrowRightIcon />
+                        </button>
+                    </div>
+                </>
+            )}
         </Gilt>
     );
 }

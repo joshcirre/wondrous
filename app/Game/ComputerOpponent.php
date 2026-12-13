@@ -54,7 +54,8 @@ final class ComputerOpponent
                     continue;
                 }
                 $front = CharacterCatalog::get($unit['character_id'])['range'] <= 2;
-                if ($front && $unit['y'] === 0) {
+                // Do not swap a melee champion with a Footman and then swap them back forever.
+                if ($front && $unit['y'] === 0 && ! array_any($state['units'], fn ($u) => $u['x'] === $unit['x'] && $u['y'] === 1)) {
                     return ['type' => 'deploy', 'payload' => ['unit_id' => $unit['id'], 'x' => $unit['x'], 'y' => 1]];
                 }
             }
@@ -76,6 +77,9 @@ final class ComputerOpponent
 
         $best = ['type' => 'end_turn', 'payload' => []];
         $bestScore = -INF;
+        $paired = Formation::hasFootmen($state);
+        $multipleHealers = $paired && count(array_filter($state['units'], fn ($u) => $u['owner_id'] !== self::ID
+            && $u['hp'] > 0 && LessonCatalog::isHealer($u['character_id']))) > 1;
         foreach ($state['units'] as $unit) {
             if ($unit['owner_id'] !== self::ID || $unit['hp'] <= 0 || ($unit['statuses']['stun'] ?? 0) > 0
                 || ($state['active_unit_id'] && $state['active_unit_id'] !== $unit['id'])
@@ -103,12 +107,25 @@ final class ComputerOpponent
                 $positional = $this->positionScore($next, $movedUnit);
                 // Moving into range is worthwhile even when no attack is available yet.
                 $candidates = [['command' => null, 'score' => 0.0]];
-                foreach (['attack', 'skill'] as $type) {
+                $special = CharacterCatalog::get($unit['character_id'])['skill'];
+                $before = $this->material($next);
+                foreach ($special ? ['attack', 'skill'] : ['attack'] as $type) {
                     foreach ($next['units'] as $target) {
                         $command = ['type' => $type, 'payload' => ['unit_id' => $unit['id'], 'target_id' => $target['id']]];
                         if ($result = $this->simulate($next, $command)) {
-                            $candidates[] = ['command' => $command, 'score' => $this->material($result) - $this->material($next)
-                                - ($type === 'skill' ? CharacterCatalog::get($unit['character_id'])['skill']['cost'] * 0.12 : 0)];
+                            $score = $this->material($result) - $before;
+                            if ($type === 'skill') {
+                                $score -= $special['cost'] * 0.12;
+                            }
+                            // Break mutual healing loops and prefer a guaranteed flank over a
+                            // frontal hit that happened to land in the deterministic simulation.
+                            if ($multipleHealers && $target['owner_id'] !== self::ID && LessonCatalog::isHealer($target['character_id'])) {
+                                $score += 12;
+                            }
+                            if ($paired && $type === 'attack' && $result['last_action']['side'] === 'rear') {
+                                $score += 4;
+                            }
+                            $candidates[] = ['command' => $command, 'score' => $score];
                         }
                     }
                 }

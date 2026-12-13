@@ -28,6 +28,7 @@ async function fits(page: Page) {
 
 async function capture(page: Page, label: string) {
     if (!process.env.WONDROUS_CAPTURE) return;
+    await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode())));
     await page.screenshot({ path: "output/playwright/lesson-lab/" + label + ".png", fullPage: true });
 }
 
@@ -89,6 +90,20 @@ test("puzzles reuse legal board controls, let players try again and never write 
     await expect(tile(page, "D5")).toHaveAccessibleName(/Frost Weaver.*32 HP/);
     await expect(tile(page, "G5")).toHaveAccessibleName(/Iron Warden.*44 HP/);
     await capture(page, "exercise-rescue");
+    await key(page, "Next puzzle").click();
+    await expect(page.locator(".study-panel")).toContainText("Hold the line");
+    await expect(tile(page, "C1")).toHaveAccessibleName(/Footman/);
+    await expect(tile(page, "E3")).toHaveAccessibleName(/Footman/);
+    await capture(page, "footmen");
+    await tile(page, "C2").click();
+    await expect(key(page, "Try again")).toBeEnabled();
+    await expect(page.locator('[data-unit="1-ranger"]')).toHaveCount(0);
+    await key(page, "Try again").click();
+    await tile(page, "D2").click();
+    await expect(key(page, "Reset")).toBeEnabled();
+    await expect(page.locator(".study-panel")).toContainText("Ranger safe!");
+    await expect(tile(page, "D1")).toHaveAccessibleName(/Ranger.*24 HP/);
+    await fits(page);
     expect(writes).toEqual([]);
     expect(errors).toEqual([]);
 });
@@ -106,7 +121,7 @@ test("puzzle controls fit short phones, desktop and landscape", async ({ page })
         [844, 390],
     ]) {
         await page.setViewportSize({ width, height });
-        for (let i = 1; i <= 5; i++) {
+        for (let i = 1; i <= 6; i++) {
             await test.step(width + "×" + height + " puzzle " + i, async () => {
                 await key(page, "Puzzle " + i).click();
                 await fits(page);

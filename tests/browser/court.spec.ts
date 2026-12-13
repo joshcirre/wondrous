@@ -42,7 +42,7 @@ const compactSizes = [
     [568, 320],
     [640, 360],
 ];
-test("each team has four distinct, transparent frames for every champion", async ({ page }) => {
+test("each team has four distinct, transparent frames for every piece", async ({ page }) => {
     await page.goto("/");
     const sheets = await page.evaluate(async () => {
         const response = await fetch("/", { headers: { "X-Inertia": "true" } });
@@ -86,7 +86,7 @@ test("each team has four distinct, transparent frames for every champion", async
         }
         return results;
     });
-    expect(sheets).toHaveLength(24);
+    expect(sheets).toHaveLength(26);
     for (const sheet of sheets) {
         expect(sheet, sheet.id).toMatchObject({
             ratio: 4,
@@ -175,11 +175,47 @@ test("an ally steps aside for movement and remains in place after undo", async (
     await expect(tile(page, "D1")).toHaveClass(/walk/);
     await tile(page, "D1").click();
     await expect(tile(page, "D1")).toHaveAccessibleName(/Arcanist/);
-    await expect(tile(page, "C1")).toHaveAccessibleName(/Warden/);
+    await expect(tile(page, "C1")).toHaveAccessibleName(/Footman/);
     await page.getByRole("button", { name: "Undo move" }).click();
     await ready(page, "move");
     await expect(tile(page, "B1")).toHaveAccessibleName(/Arcanist/);
-    await expect(tile(page, "C1")).toHaveAccessibleName(/Warden/);
+    await expect(tile(page, "C1")).toHaveAccessibleName(/Footman/);
+});
+test("two Footmen have separate movement, a single health bar and no special", async ({ page }) => {
+    await page.goto("/");
+    await ready(page, "move");
+    const a = page.locator('[data-unit="1-footman-1"]');
+    const b = page.locator('[data-unit="1-footman-2"]');
+    await expect(a).toBeVisible();
+    await expect(b).toBeVisible();
+    await tile(page, "C1").click();
+    await expect(table(page)).toHaveAttribute("data-selected", "1-footman-1");
+    await expect(page.locator(".hero-cover")).toContainText("Footman");
+    await expect(page.locator(".hero-sheet .gauge:only-child")).toHaveCount(1);
+    await expect(page.locator(".hero-sheet .gauge")).toHaveAccessibleName("Health");
+    await expect(page.locator(".order.skill")).toHaveCount(0);
+    await fitsScreen(page);
+    await page.locator(".hero-cover").click();
+    await expect(page.getByRole("dialog")).toContainText("Basic attack");
+    await expect(page.getByRole("dialog")).toContainText("No special");
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await tile(page, "F1").click();
+    await expect(table(page)).toHaveAttribute("data-selected", "1-footman-2");
+    await page.keyboard.press("s");
+    await ready(page, "move");
+    if (process.env.WONDROUS_CAPTURE)
+        await page.screenshot({ path: "output/playwright/footmen/piece-" + page.viewportSize()!.width + ".png" });
+    await tile(page, "F3").click();
+    await ready(page, "end");
+    await expect(tile(page, "F3")).toHaveAccessibleName(/Footman/);
+    await expect(tile(page, "C1")).toHaveAccessibleName(/Footman/);
+    await page.reload();
+    await ready(page, "end");
+    await expect(table(page)).toHaveAttribute("data-selected", "1-footman-2");
+    await page.getByRole("button", { name: "Undo move" }).click();
+    await ready(page, "move");
+    await expect(tile(page, "F1")).toHaveAccessibleName(/Footman/);
+    await expect(tile(page, "C1")).toHaveAccessibleName(/Footman/);
 });
 test("play directly from the glade through all four guided turns", async ({ page }) => {
     const errors: string[] = [];

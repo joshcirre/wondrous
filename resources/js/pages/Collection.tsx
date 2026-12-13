@@ -158,7 +158,7 @@ export default function Collection() {
                     </p>
                 </>
             )}
-            {champion && (
+            {champion?.skill && (
                 <Overlay label={champion.name} close={dismiss}>
                     <img className="recruit-portrait" src={portrait(selected)} alt="" />
                     <p>{roles[selected]}</p>

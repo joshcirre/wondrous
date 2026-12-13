@@ -12,7 +12,7 @@ import {
 import { useQueue } from "./Queue";
 import Dialog from "../components/Dialog";
 import { statusBadgeRow } from "../lib/statusCues";
-import type { Catalog, Game, State, StatusCatalog, Unit } from "../types";
+import type { Catalog, Character, Game, State, StatusCatalog, Unit } from "../types";
 import { blockOdds, coordinate, restLabel, viewFacing } from "./turn";
 import FacingChoices from "./FacingChoices";
 import { Emblem, Figurine } from "./Art";
@@ -47,7 +47,7 @@ export function Help({ guard, rules }: Pick<State, "guard" | "rules">) {
     return (
         <>
             <p className="goal">
-                Defeat all six red champions. You command one blue champion each turn.
+                Defeat all six red pieces. You control one blue piece each turn.
             </p>
             <ol className="lesson-list">
                 <li>
@@ -70,7 +70,7 @@ export function Help({ guard, rules }: Pick<State, "guard" | "rules">) {
                 <li>
                     <Emblem name="skill" />
                     <span>
-                        <strong>Special</strong> Spend mana instead of attacking, or after a miss.
+                        <strong>Special</strong> Champions can spend mana instead of attacking, or after a miss.
                         Specials always land. A block stops your attack.
                     </span>
                 </li>
@@ -87,8 +87,14 @@ export function Help({ guard, rules }: Pick<State, "guard" | "rules">) {
                 <p>
                     Violet gems show moves that bring a special into range. After attacking in place,
                     move to a blue square or choose a pose to finish. Attacking or casting costs one
-                    turn of rest, or two for Arcane Lance. Your team regains 5 mana each turn.
+                    turn of rest, or two for Arcane Lance. Champions regain 5 mana each turn.
                 </p>
+                {rules?.footmen && (
+                    <p>
+                        Your two Footmen can move and attack. They have no special. Put one on each
+                        side of an enemy. If they block one Footman, their back faces the other.
+                    </p>
+                )}
                 {guard && (
                     <p>
                         A block turns you toward the attacker. Each front or side hit that gets through
@@ -102,6 +108,37 @@ export function Help({ guard, rules }: Pick<State, "guard" | "rules">) {
                 </p>
             </details>
         </>
+    );
+}
+
+export function AbilityNote({ character: c, cooldown = 0 }: { character: Character; cooldown?: number }) {
+    if (!c.skill) {
+        return (
+            <div className="skill-note">
+                <Emblem name="attack" />
+                <div>
+                    <h3>Basic attack</h3>
+                    <p>{c.passive}</p>
+                    <small>Rest 1 turn · No special</small>
+                </div>
+            </div>
+        );
+    }
+    return (
+        <div className="skill-note">
+            <Emblem name="skill" />
+            <div>
+                <h3>{c.skill.name}</h3>
+                <p>{c.skill.description}</p>
+                <small>
+                    {c.skill.cost} mana · {c.skill.range ? "Range " + c.skill.range : "All allies"}{" "}
+                    · {restLabel(c)} ·{" "}
+                    {cooldown
+                        ? "Ready in " + cooldown + (cooldown === 1 ? " turn" : " turns")
+                        : c.skill.cooldown + " turns to recharge"}
+                </small>
+            </div>
+        </div>
     );
 }
 
@@ -124,7 +161,7 @@ export function Inspect({
     const guard = blockOdds(unit, c);
     // A fresh cast includes the rest of this activation. Moving a champion
     // whose spell is already recharging must not shorten its displayed timer.
-    const cooldown = Math.min(unit.cooldown, c.skill.cooldown);
+    const cooldown = Math.min(unit.cooldown, c.skill?.cooldown ?? 0);
     const badges = statusBadgeRow({
         statuses: unit.statuses,
         facts,
@@ -169,20 +206,7 @@ export function Inspect({
                 {c.accuracy}% accuracy · {guard.front}% front block · {guard.side}% side
                 {!!unit.block_bonus && <strong> (+{unit.block_bonus} front until next block)</strong>}
             </p>
-            <div className="skill-note">
-                <Emblem name="skill" />
-                <div>
-                    <h3>{c.skill.name}</h3>
-                    <p>{c.skill.description}</p>
-                    <small>
-                        {c.skill.cost} mana · {c.skill.range ? "Range " + c.skill.range : "All allies"}{" "}
-                        · {restLabel(c)} ·{" "}
-                        {cooldown
-                            ? "Ready in " + cooldown + (cooldown === 1 ? " turn" : " turns")
-                            : c.skill.cooldown + " turns to recharge"}
-                    </small>
-                </div>
-            </div>
+            <AbilityNote character={c} cooldown={cooldown} />
             {c.id === "herald" && <p>{c.passive}</p>}
         </>
     );
@@ -394,7 +418,7 @@ export default function Panels({
             <p>
                 {pass
                     ? state.moved
-                        ? "You can still act with this champion."
+                        ? "You can still act with this piece."
                         : "You can still take an action this turn."
                     : restart
                       ? "This will replace your current practice board."

@@ -4,8 +4,9 @@ The board and command panel describe one decision at a time. A square stays in t
 
 | What you see | What to do |
 | --- | --- |
-| Blue lit pieces | Choose one ready champion. Select a dim piece to check why it rests. |
-| Gold border under a champion | This is the selected champion. Read its role under its portrait. |
+| Blue lit pieces | Choose one ready piece. Select a dim piece to check why it rests. |
+| Gold border under a piece | This is the selected piece. Read its role under its portrait. |
+| Two matching helmets | Each Footman moves and rests separately. Both can attack, and neither has mana or a special. |
 | Blue tile with a dot | Move there. Allies along the path step aside. Enemies block the path. |
 | Gold tile with a boot | A suggested opening move. You can still choose another legal tile. |
 | Crossed swords on a blue tile | Moving here puts a basic attack in range. |

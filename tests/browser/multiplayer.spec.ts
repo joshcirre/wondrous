@@ -108,9 +108,12 @@ test("two players can join by invitation, draft, arrange hidden teams and exchan
         await expect(late.locator(".war-table")).toHaveCount(0);
         await late.getByRole("link", { name: "Back to lobby" }).click();
         await expect(late.locator(".play-menu")).toBeVisible();
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 8; i++) {
             const p = i % 2 ? rival : page;
             await expect(p.locator(".prepare-intro h1")).toHaveText("Pick a champion");
+            await expect(p.locator(".prepare-intro")).toContainText("Pick " + (Math.floor(i / 2) + 1) + " of 4");
+            await expect(p.locator(".lineups img[alt=Footman]")).toHaveCount(4);
+            await expect(p.locator(".picks")).not.toContainText("Footman");
             await p.locator(".picks button").first().click();
             if (i < 2) await capture(p, i ? "mobile-pick" : "pick");
             const posted = p.waitForResponse(
@@ -127,15 +130,15 @@ test("two players can join by invitation, draft, arrange hidden teams and exchan
             await expect(p.locator(".square.selectable")).toHaveCount(6);
         }
         await capture(page, "placement");
-        await tile(page, "B1").click();
-        await expect(tile(page, "B1")).toHaveAttribute("aria-pressed", "true");
-        await capture(page, "placing");
-        const oldLabel = await tile(page, "B1").getAttribute("aria-label");
         await tile(page, "C1").click();
-        await expect(tile(page, "B1")).not.toHaveAttribute("aria-label", oldLabel!);
+        await expect(tile(page, "C1")).toHaveAttribute("aria-pressed", "true");
+        await capture(page, "placing");
+        const oldLabel = await tile(page, "C1").getAttribute("aria-label");
+        await tile(page, "D2").click();
+        await expect(tile(page, "C1")).not.toHaveAttribute("aria-label", oldLabel!);
         await expect(tableSelected(page)).toHaveCount(0);
         await ready(page, "deploy");
-        await tile(rival, "B8").tap();
+        await tile(rival, "D7").tap();
         await expect(tile(rival, "B7")).toHaveAttribute("data-action", "deploy");
         await capture(rival, "mobile-placing");
         await tile(rival, "B7").tap();
@@ -145,18 +148,20 @@ test("two players can join by invitation, draft, arrange hidden teams and exchan
         await rival.getByTestId("end-turn").click();
         await ready(page, "choose");
         await expect(page.locator(".piece.enemy")).toHaveCount(6);
+        await expect(tile(page, "C1")).toHaveAccessibleName(/Footman/);
+        await expect(tile(page, "E2")).toHaveAccessibleName(/Footman/);
         await capture(page, "choose");
-        await tile(page, "B1").click();
+        await tile(page, "C1").click();
         await page.locator(".order.move").click();
-        await tile(page, "B2").click();
-        await expect(tableSelected(page)).toHaveAttribute("data-square", "B2");
+        await tile(page, "C2").click();
+        await expect(tableSelected(page)).toHaveAttribute("data-square", "C2");
         await expect(key(page, "Undo move")).toHaveCount(0);
         const hostPiece = await finishRight(page, "east");
         await ready(rival, "choose");
         await expect(page.locator(hostPiece)).toHaveAttribute("data-facing", "east");
         await expect(rival.locator(hostPiece)).toHaveAttribute("data-facing", "west");
-        await expect(tile(rival, "B2")).toHaveClass(/occupied/);
-        await expect(rival.locator(".formation-sheet")).toContainText("moved to B2");
+        await expect(tile(rival, "C2")).toHaveClass(/occupied/);
+        await expect(rival.locator(".formation-sheet")).toContainText("moved to C2");
         await capture(rival, "mobile-choose");
         await tile(rival, "B7").tap();
         await rival.locator(".order.move").tap();
@@ -176,7 +181,7 @@ test("two players can join by invitation, draft, arrange hidden teams and exchan
         await capture(page, "review");
         await key(page, "Next action").click();
         await expect(page.locator(".review-action h2")).toHaveText("Movement");
-        await expect(tile(page, "B2")).toHaveClass(/occupied/);
+        await expect(tile(page, "C2")).toHaveClass(/occupied/);
         await key(page, "Switch perspective").click();
         await expect(page.locator(".square").first()).toHaveAttribute("data-square", "H1");
         await key(page, "Next turn").click();
@@ -189,6 +194,7 @@ test("two players can join by invitation, draft, arrange hidden teams and exchan
         await expect(page.locator(".review-title")).toContainText("Turn 1");
         await key(page, "First action").click();
         await expect(page.locator(".review-lineups")).toBeVisible();
+        await expect(page.locator(".review-lineups img[alt=Footman]")).toHaveCount(2);
         await key(page, "Speed 1×").click();
         await key(page, "Play").click();
         await expect(key(page, "Pause")).toBeVisible();
@@ -256,7 +262,7 @@ test("saved practice resumes at the current step and can be reviewed", async ({ 
     await key(page, "Play the computer").click();
     await expect(page.locator(".wide-picks button")).toHaveCount(12);
     await capture(page, "solo-draft");
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 4; i++) {
         await expect(page.locator(".wide-picks button")).toHaveCount(12 - i);
         await page.locator(".wide-picks button").first().click();
         await page.locator(".pick-foot button").click();

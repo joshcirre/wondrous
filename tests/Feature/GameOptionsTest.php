@@ -36,7 +36,7 @@ class GameOptionsTest extends TestCase
     {
         $game = $this->createMatch($host);
         $this->act($game, $guest, 'join');
-        for ($i = 0; $i < 12; $i++) {
+        for ($i = 0; $i < 8; $i++) {
             $player = $game->state['turn_player_id'] === $host->id ? $host : $guest;
             $this->act($game, $player, 'draft', ['character_id' => $game->state['offers'][$player->id][0]]);
         }
@@ -53,7 +53,7 @@ class GameOptionsTest extends TestCase
         self::assertTrue($draft['options'] === null || $draft['options'] === [] || ($draft['options']['units'] ?? []) === []);
 
         $this->act($game, $guest, 'join');
-        for ($i = 0; $i < 12; $i++) {
+        for ($i = 0; $i < 8; $i++) {
             $player = $game->state['turn_player_id'] === $host->id ? $host : $guest;
             $this->act($game, $player, 'draft', ['character_id' => $game->state['offers'][$player->id][0]]);
         }
@@ -100,7 +100,7 @@ class GameOptionsTest extends TestCase
         self::assertTrue($game->reduced_board);
 
         $this->act($game, $guest, 'join');
-        for ($i = 0; $i < 12; $i++) {
+        for ($i = 0; $i < 8; $i++) {
             $player = $game->state['turn_player_id'] === $host->id ? $host : $guest;
             $this->act($game, $player, 'draft', ['character_id' => $game->state['offers'][$player->id][0]]);
         }
@@ -128,7 +128,7 @@ class GameOptionsTest extends TestCase
         self::assertFalse($game->reduced_board);
 
         $this->act($game, $guest, 'join');
-        for ($i = 0; $i < 12; $i++) {
+        for ($i = 0; $i < 8; $i++) {
             $player = $game->state['turn_player_id'] === $host->id ? $host : $guest;
             $this->act($game, $player, 'draft', ['character_id' => $game->state['offers'][$player->id][0]]);
         }

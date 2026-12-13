@@ -95,7 +95,7 @@ final class RankedReport extends Command
         }
         $this->table(['Elo gap', 'Games', 'Expected wins', 'Actual wins'], $rows);
         $rows = [];
-        foreach (CharacterCatalog::all() as $id => $champion) {
+        foreach (CharacterCatalog::champions() as $id => $champion) {
             if (isset($champs[$id])) {
                 [$count, $wins] = $champs[$id];
                 $rows[] = [$champion['name'], $count, $wins, $percent($wins, $count)];

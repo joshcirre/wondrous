@@ -65,13 +65,19 @@ class MatchmakingTest extends TestCase
         $game->refresh();
     }
 
-    private function draft(Game $game): void
+    private function draft(Game $game, int $perPlayer = 6): void
     {
-        for ($i = 0; $i < 12; $i++) {
+        for ($i = 0; $i < $perPlayer * 2; $i++) {
             $id = $game->state['turn_player_id'];
             $this->act($game, $id, 'draft', ['character_id' => $game->state['offers'][$id][0]]);
         }
         self::assertSame('deployment', $game->phase);
+        foreach ($game->state['draft_picks'] as $owner => $choices) {
+            self::assertCount($perPlayer, array_unique($choices));
+            $own = $game->visibleTo($owner)['state']['units'];
+            self::assertCount(6, $own);
+            self::assertCount(6 - $perPlayer, array_filter($own, fn ($u) => $u['character_id'] === 'footman'));
+        }
     }
 
     public function test_private_invitations_cannot_bypass_the_ranked_pool_or_reveal_a_code(): void
@@ -369,6 +375,22 @@ class MatchmakingTest extends TestCase
         }
     }
 
+    public function test_ranked_and_its_friendly_rematch_both_use_six_distinct_champions(): void
+    {
+        $a = $this->player();
+        $b = $this->player();
+        $ranked = $this->pair($a, $b);
+        $this->draft($ranked);
+        $this->act($ranked, $a->id, 'resign');
+        $this->search($a, 'rematch', $ranked->code);
+        $result = $this->search($b, 'rematch', $ranked->code);
+        $friendly = Game::where('code', $result['code'])->firstOrFail();
+        self::assertFalse($friendly->ranked);
+        self::assertFalse($friendly->state['rules']['footmen']);
+        $this->draft($friendly);
+        self::assertEquals($ranked->state['draft_picks'], $friendly->state['draft_picks']);
+    }
+
     public function test_rematch_is_mutual_private_reverses_seats_reuses_offers_and_never_awards_points(): void
     {
         $a = $this->player();
@@ -377,7 +399,7 @@ class MatchmakingTest extends TestCase
         self::assertFalse($game->ranked);
         self::assertSame('druid', $game->state['offers'][$a->id][0]);
         $opening = $game->state['offers'];
-        $this->draft($game);
+        $this->draft($game, 4);
         $this->act($game, $game->guest_id, 'resign');
         $this->actingAs($this->player())->postJson('/matchmaking', ['pool' => 'rematch', 'code' => $game->code])->assertForbidden();
         $ta = $this->search($a, 'rematch', $game->code);
@@ -389,7 +411,7 @@ class MatchmakingTest extends TestCase
         self::assertSame($game->guest_id, $return->host_id);
         self::assertSame($game->host_id, $return->guest_id);
         self::assertEquals($opening, $return->state['offers']);
-        $this->draft($return);
+        $this->draft($return, 4);
         self::assertEquals($game->state['draft_picks'], $return->state['draft_picks']);
         $this->act($return, $return->host_id, 'ready');
         $this->act($return, $return->guest_id, 'ready');

@@ -14,7 +14,9 @@ final class Lesson
 
     public static function name(array $u): string
     {
-        return explode(' ', CharacterCatalog::get($u['character_id'])['name'])[1];
+        $parts = explode(' ', CharacterCatalog::get($u['character_id'])['name']);
+
+        return end($parts);
     }
 
     public static function position(array $state, string $piece, string $focus, string $kind, string $title, string $prompt, string $hint, array $choices): array

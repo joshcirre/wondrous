@@ -15,6 +15,7 @@ import { Panorama, Gilt, Wordmark, Emblem, art, portrait } from "./Art";
 import { Inspect, Overlay } from "./Panels";
 import { makePlayback, type Playback } from "./useMatch";
 import { getTurn, type Square } from "./turn";
+import { lineup } from "./formation";
 import type { Catalog, Game, State, StatusCatalog, Unit } from "../types";
 import Board from "./Board";
 import "../../css/court.css";
@@ -152,9 +153,9 @@ export default function Review({
                             <div key={p.id}>
                                 <h2>{p.name}</h2>
                                 <div>
-                                    {state.draft_picks[p.id].map((id) => (
+                                    {lineup(state, p.id).pieces.map((id, slot) => (
                                         <img
-                                            key={id}
+                                            key={slot}
                                             alt={catalog[id].name}
                                             src={
                                                 art +

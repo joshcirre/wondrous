@@ -113,7 +113,7 @@ export function battleTargets<
 >(args: {
     selected: { id: string; x: number; y: number; owner_id: number } | null | undefined;
     character:
-        | { range: number; skill: { target: string; range: number } }
+        | { range: number; skill: { target: string; range: number } | null }
         | null
         | undefined;
     canControl: boolean;
@@ -127,9 +127,10 @@ export function battleTargets<
     if (!selected || !character || !canControl || mode === "move" || acted) {
         return [];
     }
-    const skill = mode === "skill";
-    const target = skill ? character.skill.target : "enemy";
-    const range = skill ? character.skill.range : character.range;
+    if (mode === "skill" && !character.skill) return [];
+    const skill = mode === "skill" ? character.skill : null;
+    const target = skill?.target ?? "enemy";
+    const range = skill?.range ?? character.range;
     return units.filter((unit) => {
         if (unit.hp <= 0) {
             return false;
